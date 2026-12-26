@@ -251,6 +251,7 @@ namespace NonsenseMenu.ImGuiMenu
                 RestoreCursor();
                 if (_panel != null) _panel.SetActive(false);
                 if (_laser != null) _laser.enabled = false;
+                FixedPointer.Hide(this);
                 _view.CloseKeyboard();
                 HideKeyboard();
                 _view.SaveLastPage();
@@ -695,7 +696,7 @@ namespace NonsenseMenu.ImGuiMenu
         /// <summary>Panel width multiplier for the current mount (watch is small, held is medium).</summary>
         private float MountSizeFactor
         {
-            get { return HeldWristMode ? 0.75f : WristMode ? 0.5f : 1f; }
+            get { return HeldWristMode ? 0.58f : WristMode ? 0.42f : 1f; }
         }
 
         // -----------------------------------------------------------------
@@ -1021,8 +1022,7 @@ namespace NonsenseMenu.ImGuiMenu
             if (pointer != null)
             {
                 hand = pointer;
-                Vector3 rawOrigin = hand.position + hand.forward * (0.04f * PlayerScale);
-                Vector3 rawDirection = hand.forward;
+                VrPointerRay.Get(hand, left, PlayerScale, out Vector3 rawOrigin, out Vector3 rawDirection);
 
                 // Smoothing takes out hand shake and makes the beam glide (Steady Aim's
                 // filter; Off = the old fixed rate). The press already aims where the
@@ -1145,6 +1145,7 @@ namespace NonsenseMenu.ImGuiMenu
                 if (hit) io.AddMousePosEvent(pixel.x, pixel.y);
                 io.AddMouseButtonEvent(0, false);
                 if (vr) DrawLaser(origin, hitWorld, hit, true);
+                else FixedPointer.Hide(this);
                 return;
             }
 
@@ -1257,9 +1258,10 @@ namespace NonsenseMenu.ImGuiMenu
                 }
                 else DrawLaser(origin, hitWorld, hit, click || _grabbing);
             }
-            else if (_laser != null)
+            else
             {
-                _laser.enabled = false;
+                FixedPointer.Hide(this);
+                if (_laser != null) _laser.enabled = false;
             }
         }
 
@@ -1596,10 +1598,11 @@ namespace NonsenseMenu.ImGuiMenu
                 Vector3 toHead = head - hand.position;
                 toHead.y = 0f;
                 toHead = toHead.sqrMagnitude > 0.0001f ? toHead.normalized : Vector3.forward;
-                // Bottom edge a few cm above the hand, nudged toward you, facing your eyes.
+                // Keep the compact panel centered over the back of the hand, with
+                // its lower edge close to the wrist so it does not hang past the palm.
                 Vector3 position = hand.position
-                    + Vector3.up * (height * 0.5f + 0.05f * scale)
-                    + toHead * (0.03f * scale);
+                    + Vector3.up * (height * 0.5f + 0.015f * scale)
+                    + toHead * (0.065f * scale);
                 Quaternion rotation = Quaternion.LookRotation(position - head, Vector3.up);
                 _panel.transform.SetPositionAndRotation(position, rotation);
                 StoreWristPose(false);
@@ -1734,11 +1737,13 @@ namespace NonsenseMenu.ImGuiMenu
 
         private void DrawLaser(Vector3 from, Vector3 to, bool hit, bool pressed)
         {
+            FixedPointer.Show(this, to, hit, hit, pressed, ImGuiStyleBuilder.Accent(_config));
             PaintLaser(ref _laser, from, to, hit, pressed);
         }
 
         private void OnDestroy()
         {
+            FixedPointer.Hide(this);
             if (_hookedKeyboard != null) _hookedKeyboard.onTextInput -= OnText;
             RestoreCursor();
             if (_renderer != null) _renderer.Dispose();

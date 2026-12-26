@@ -838,13 +838,13 @@ namespace NonsenseMenu.Menu.Skins
             Transform other = left ? GorillaTagger.Instance.rightHandTransform : GorillaTagger.Instance.leftHandTransform;
             if (hand == null) return;
 
-            Vector3 raw = hand.position + hand.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(hand, left, PlayerScale, out Vector3 raw, out Vector3 pointerDirection);
             ControllerInputPoller poller = ControllerInputPoller.instance;
             float trigger = poller != null ? (left ? poller.leftControllerIndexFloat : poller.rightControllerIndexFloat) : 0f;
             bool bound = VrInput.Held(left ? VrButton.LeftTrigger : VrButton.RightTrigger);
             // Steady Aim: shake filter + the aim holds still while the trigger is pulled.
             if (!_hasSmooth) _aim.Reset();
-            _aim.Update(raw, hand.forward, bound ? 1f : trigger, 18f, _grabbing || _resizing);
+            _aim.Update(raw, pointerDirection, bound ? 1f : trigger, 18f, _grabbing || _resizing);
             _origin = _aim.Origin;
             _direction = _aim.Direction;
             _hasSmooth = true;
@@ -1015,6 +1015,7 @@ namespace NonsenseMenu.Menu.Skins
         private void DrawLaser(Vector3 from, Vector3 to, bool hit, bool pressed)
         {
             if (!_open) { HideLaser(); return; }
+            FixedPointer.Show(this, to, hit, hit, pressed, Sel);
             if (_laser == null)
             {
                 Shader shader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
@@ -1037,6 +1038,7 @@ namespace NonsenseMenu.Menu.Skins
         private void HideLaser()
         {
             if (_laser != null) _laser.enabled = false;
+            FixedPointer.Hide(this);
             UpdateCursor(false, Vector2.zero, false, false);
         }
 
@@ -1048,6 +1050,8 @@ namespace NonsenseMenu.Menu.Skins
                 if (_cursorRect.gameObject.activeSelf) _cursorRect.gameObject.SetActive(false);
                 return;
             }
+            if (_panel != null)
+                FixedPointer.Show(this, _panel.TransformPoint(new Vector3(local.x, local.y, 0f)), true, hot, pressed, Sel);
             if (!_cursorRect.gameObject.activeSelf) _cursorRect.gameObject.SetActive(true);
             float d = 18f * (pressed ? 0.8f : hot ? 1.3f : 1f);
             float tx = local.x + W * 0.5f, ty = H * 0.5f - local.y;

@@ -1640,7 +1640,7 @@ namespace NonsenseMenu.Mods.Player
             List<NetPlayer> players = GetPlayers();
             RoomSnapshot room = ReadRoomSnapshot();
 
-            page.Section("Your identity", "Live local telemetry")
+            page.Section("Your identity", "Live local telemetry").InTab("Your Identity")
                 .Label("Player name", "From your local VRRig", localName + (localActor > 0 ? "  (#" + localActor + ")" : ""))
                 .LiveLabel("FPS & Color", "Your live FPS and 0-9 Gorilla color code",
                     () => LocalFps() + " FPS · Col " + ColorCode9(VRRig.LocalRig != null ? VRRig.LocalRig.playerColor : localColor),
@@ -1668,7 +1668,7 @@ namespace NonsenseMenu.Mods.Player
                     ? " player in room (lowest Actor # at top). Tap to open actions."
                     : " players in room (lowest Actor # at top). Tap to open actions.");
 
-            NonsenseSection list = page.Section("Player List", description);
+            NonsenseSection list = page.Section("Player List", description).InTab("Players");
             if (players.Count == 0)
             {
                 list.Label("No players", "Nothing to list yet", "0");
@@ -1704,7 +1704,7 @@ namespace NonsenseMenu.Mods.Player
                 }
             }
 
-            NonsenseSection scanner = page.Section("Room scanner", "Not a hidden scan: it really joins each lobby for a moment to see how many players are in it and who (they will see you join and leave), then brings you back");
+            NonsenseSection scanner = page.Section("Room scanner", "Not a hidden scan: it really joins each lobby for a moment to see how many players are in it and who (they will see you join and leave), then brings you back").InTab("Room Scanner");
             scanner.LiveLabel("Note", RoomScanner.Notice, () => "Joins lobbies for real", () => true);
             scanner.TextField("Codes to scan", "One or more room codes, split by spaces or commas", "MOD PBBV JMAN", 80,
                     () => RoomScanner.Typed,
@@ -1721,7 +1721,7 @@ namespace NonsenseMenu.Mods.Player
                     () => index < RoomScanner.Results.Count && RoomScanner.Results[index].Players > 0);
             }
 
-            NonsenseSection lobbyList = page.Section("Live room list", "Photon's public room list without joining anything: code, players and max. Names only exist inside a room, so use the scanner above for those");
+            NonsenseSection lobbyList = page.Section("Live room list", "Photon's public room list without joining anything: code, players and max. Names only exist inside a room, so use the scanner above for those").InTab("Live Room List");
             lobbyList
                 .Button("List public rooms", "Read the Photon lobby's room list (no room is joined, and you must not be in one)", "List", RoomScanner.ListLobby, true)
                 .Button("Stop listing", "Stop the live room-list updates", "Stop", RoomScanner.StopLobby, false)
@@ -1734,7 +1734,7 @@ namespace NonsenseMenu.Mods.Player
                     () => index < RoomScanner.LobbyResults.Count);
             }
 
-            page.Section("Tools", "Refresh the list or copy session data")
+            page.Section("Tools", "Refresh the list or copy session data").InTab("Tools")
                 .Button("Refresh player list", "Re-scan the current room", "Refresh",
                     menu.RefreshPlayerList, false)
                 .Button("Copy room info", "Clipboard: room, master, region, server and HWID", "Copy",

@@ -1,4 +1,5 @@
 using NonsenseMenu.Menu;
+using UnityEngine;
 using NonsenseMenu.Mods.Core;
 using NonsenseMenu.Mods.Util;
 using NonsenseMenu.Mods.Player;
@@ -33,6 +34,11 @@ namespace NonsenseMenu.Mods.Overlays
         public float NameSize;
         public int CornerRadius;
         public bool WhiteName;
+        // Merged (big) look: bold tinted uppercase name with a single info row
+        // (tick, FPS, mods) and coloured status dots, shared by Name Tags and Player HUD.
+        public bool Merged;
+        public bool UseTint;
+        public Color Tint;
     }
 
     /// <summary>Named appearance presets shown in each overlay's gear page.</summary>
@@ -44,7 +50,9 @@ namespace NonsenseMenu.Mods.Overlays
             "VRChat",
             "Fortnite",
             "Minimal",
-            "Glass"
+            "Glass",
+            "Clean",
+            "Merged"
         };
 
         private static readonly OverlayStyle[] Styles =
@@ -147,6 +155,51 @@ namespace NonsenseMenu.Mods.Overlays
                 NameSize = 16f,
                 CornerRadius = 20,
                 WhiteName = false
+            },
+
+            // Clean: compact white overhead label with a quiet info line.
+            new OverlayStyle
+            {
+                Name = "Clean",
+                CardWidth = 220f,
+                TagWidth = 220f,
+                ShowShadow = false,
+                ShowBackground = false,
+                BackgroundAlpha = 0f,
+                ShowBorder = false,
+                BorderAlpha = 0f,
+                ShowAccent = false,
+                CenterName = false,
+                UppercaseName = true,
+                BoldName = true,
+                NameSize = 18f,
+                CornerRadius = 0,
+                WhiteName = true
+            },
+
+            // Merged: the big unified label. Bold mint uppercase name on top, one
+            // info row (tick, FPS, mods) and five coloured status dots on a dark
+            // rounded card. Larger than every other preset.
+            new OverlayStyle
+            {
+                Name = "Merged",
+                CardWidth = 320f,
+                TagWidth = 320f,
+                ShowShadow = true,
+                ShowBackground = true,
+                BackgroundAlpha = 0.62f,
+                ShowBorder = true,
+                BorderAlpha = 0.72f,
+                ShowAccent = false,
+                CenterName = false,
+                UppercaseName = true,
+                BoldName = true,
+                NameSize = 21f,
+                CornerRadius = 14,
+                WhiteName = true,
+                Merged = true,
+                UseTint = true,
+                Tint = new Color32(95, 240, 190, 255)
             }
         };
 

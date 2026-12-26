@@ -171,6 +171,7 @@ namespace NonsenseMenu.Menu.Skins
                 if (_panel != null) _panel.SetActive(false);
                 if (_laser != null) _laser.enabled = false;
                 if (_imageQuad != null) _imageQuad.SetActive(false);
+                FixedPointer.Hide(this);
                 _grabbing = false;
                 _dragging = false;
                 RestoreCursor();
@@ -299,16 +300,16 @@ namespace NonsenseMenu.Menu.Skins
             {
                 hand = left ? GorillaTagger.Instance.leftHandTransform : GorillaTagger.Instance.rightHandTransform;
                 if (hand == null) return;
-                Vector3 rawOrigin = hand.position + hand.forward * (0.04f * PlayerScale);
+                VrPointerRay.Get(hand, left, PlayerScale, out Vector3 rawOrigin, out Vector3 rawDirection);
                 float k = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
                 if (!_hasSmooth)
                 {
                     _origin = rawOrigin;
-                    _direction = hand.forward;
+                    _direction = rawDirection;
                     _hasSmooth = true;
                 }
                 _origin = Vector3.Lerp(_origin, rawOrigin, k);
-                _direction = Vector3.Slerp(_direction, hand.forward, k).normalized;
+                _direction = Vector3.Slerp(_direction, rawDirection, k).normalized;
                 origin = _origin;
                 direction = _direction;
 
@@ -377,11 +378,21 @@ namespace NonsenseMenu.Menu.Skins
             if (!_open)
             {
                 if (_laser != null) _laser.enabled = false;
+                FixedPointer.Hide(this);
                 return;
             }
 
-            if (vr) DrawLaser(origin, onPanel ? hitWorld : origin + direction * (0.6f * PlayerScale), onPanel, click || _grabbing);
-            else if (_laser != null) _laser.enabled = false;
+            if (vr)
+            {
+                Vector3 target = onPanel ? hitWorld : origin + direction * (0.6f * PlayerScale);
+                FixedPointer.Show(this, target, onPanel && !_grabbing, _hover >= 0, pressed || click || _grabbing, (Color)Cyan);
+                DrawLaser(origin, target, onPanel, click || _grabbing);
+            }
+            else
+            {
+                FixedPointer.Hide(this);
+                if (_laser != null) _laser.enabled = false;
+            }
         }
 
         /// <summary>Updates the hovered line; on a press, runs it. True when something was clicked.</summary>

@@ -91,13 +91,14 @@ namespace NonsenseMenu.Mods.Overlays
         private bool _showPing = true;
         private bool _showDistance = true;
         private bool _showCosmetics = true;
-        private bool _showFps;
+        private bool _showFps = true;
         private bool _compact;
         private bool _taggedOnly;
         private bool _hideSelf = true;
         private bool _hideOffscreen = true;
 
         private int _style;
+        private bool _big = true;
         private int _nameColor;
         private bool _styleDirty;
 
@@ -126,9 +127,6 @@ namespace NonsenseMenu.Mods.Overlays
         private bool _materialsFailed;
         private Camera _camera;
         private float _nextRoster;
-        private float _fps;
-        private float _fpsAccum;
-        private int _fpsFrames;
         private string _lastFilter;
         private bool _filterAll = true;
 
@@ -136,11 +134,14 @@ namespace NonsenseMenu.Mods.Overlays
         {
             Name = "Player HUD";
             isToggle = true;
+            // Merged into Name Tags: one see-through HUD nametag instead of two
+            // overlays drawing on top of each other. Kept for old configs.
+            Hidden = true;
 
             // Appearance settings come first so a saved Style value is applied
             // before any saved manual overrides are restored.
             AddSetting(ModSetting.Dropdown("style", "Style",
-                "Appearance preset: Classic, VRChat, Fortnite, Minimal or Glass",
+                "Appearance preset: Classic, VRChat, Fortnite, Minimal, Glass, Clean or Merged",
                 OverlayStyles.Names,
                 () => _style,
                 value =>
@@ -149,6 +150,9 @@ namespace NonsenseMenu.Mods.Overlays
                     _style = value;
                     _styleDirty = true;
                 }));
+            AddSetting(ModSetting.Toggle("big", "Big merged card",
+                "Draw the Merged style larger: bigger name, info row and dots",
+                () => _big, value => { _big = value; _styleDirty = true; }));
             AddSetting(ModSetting.Dropdown("namecolor", "Name color",
                 "Style default, theme text, plain white, or the player's rig color",
                 new[] { "Style default", "Theme", "White", "Rig color" },
@@ -180,7 +184,7 @@ namespace NonsenseMenu.Mods.Overlays
                 () => _showDistance, value => _showDistance = value));
             AddSetting(ModSetting.Toggle("cosmetics", "Cosmetics count", "Number of worn cosmetics",
                 () => _showCosmetics, value => _showCosmetics = value));
-            AddSetting(ModSetting.Toggle("fps", "FPS", "Local frames per second (same for every card)",
+            AddSetting(ModSetting.Toggle("fps", "FPS", "Reported frame rate from each player's VRRig; unknown when unavailable",
                 () => _showFps, value => _showFps = value));
             AddSetting(ModSetting.Toggle("compact", "Compact layout", "Only the most useful two or three lines",
                 () => _compact, value => _compact = value));
@@ -208,31 +212,39 @@ namespace NonsenseMenu.Mods.Overlays
         // ---------------------------------------------------------------
         // Lifecycle
         // ---------------------------------------------------------------
+        private static bool LegacyMerged { get { return true; } }
+
         public override void OnEnable()
         {
-            EnsureMaterials();
-            _cards.Clear();
-            _nextRoster = 0f;
-            _camera = NonsenseMenuBehaviour.ResolveViewCamera();
-            ProfilerStats.Register(ProfilerStats.PlayerHudKey, "Player HUD",
-                "Pooled per-player world-space cards");
-            Plugin.Log?.LogInfo("Nonsense Player HUD active.");
+            // Player HUD is retired: the single see-through nametag lives in
+            // Name Tags. Hand any old enabled state over to it and draw nothing.
+            if (_cards.Count > 0) DestroyAll();
+            try
+            {
+                Mod tags = ModRegistry.Find("Name Tags");
+                if (tags != null && !tags.Enabled) ModRegistry.SetEffect(tags, true);
+            }
+            catch (Exception exception)
+            {
+                Plugin.Log?.LogWarning("Player HUD hand-over failed: " + exception.Message);
+            }
+            Plugin.Log?.LogInfo("Nonsense Player HUD is merged into Name Tags.");
         }
 
         public override void OnDisable()
         {
             DestroyAll();
             ProfilerStats.Record(ProfilerStats.PlayerHudKey, 0.0, false);
-            Plugin.Log?.LogInfo("Nonsense Player HUD stopped; every card removed.");
         }
 
         public override void Update()
         {
+            // Legacy mod: never draws its own cards any more.
+            if (LegacyMerged) return;
             long start = ProfilerStats.Timestamp;
             float now = Time.unscaledTime;
 
             if (_camera == null) _camera = NonsenseMenuBehaviour.ResolveViewCamera();
-            UpdateFps(now);
 
             if (_styleDirty)
             {
@@ -312,16 +324,6 @@ namespace NonsenseMenu.Mods.Overlays
             ProfilerStats.Record(ProfilerStats.PlayerHudKey, ProfilerStats.ElapsedMs(start), true);
         }
 
-        private void UpdateFps(float now)
-        {
-            _fpsAccum += Time.unscaledDeltaTime;
-            _fpsFrames++;
-            if (_fpsAccum < 0.25f) return;
-            _fps = _fpsFrames / Mathf.Max(0.0001f, _fpsAccum);
-            _fpsAccum = 0f;
-            _fpsFrames = 0;
-        }
-
         private void RefreshRoster()
         {
             _players.Clear();
@@ -382,7 +384,8 @@ namespace NonsenseMenu.Mods.Overlays
             card.NextRefresh = Time.unscaledTime + ((_cards.Count & 3) * 0.05f);
 
             OverlayStyle style = OverlayStyles.Get(_style);
-            float width = style.CardWidth;
+            bool merged = style.Merged;
+            float width = merged ? (style.CardWidth + (_big ? 40f : 0f)) : style.CardWidth;
 
             GameObject root = new GameObject(CardName, typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
             if (Plugin.Root != null) root.transform.SetParent(Plugin.Root.transform, false);
@@ -408,7 +411,7 @@ namespace NonsenseMenu.Mods.Overlays
                 out Color accent, out Color text, out Color secondary);
 
             bool themeName = UsesThemeName(style);
-            Color nameColor = themeName ? text : Color.white;
+            Color nameColor = style.UseTint ? style.Tint : themeName ? text : Color.white;
 
             RectTransform shadowRect = NonsenseUI.Rect("Shadow", rect);
             NonsenseUI.Stretch(shadowRect, -3f, -3f, 3f, -5f);
@@ -438,9 +441,10 @@ namespace NonsenseMenu.Mods.Overlays
             NonsenseTheme.Bind(card.Accent, NonsenseRole.Accent);
             card.Accent.gameObject.SetActive(style.ShowAccent);
 
-            RectTransform titleRect = NonsenseUI.TopLeft("Title", rect, 12f, 7f,
-                style.CenterName ? width - 24f : width - 46f, 24f);
-            card.Title = NonsenseUI.Text(titleRect, string.Empty, style.NameSize, nameColor,
+            float titleSize = merged && _big ? style.NameSize * 1.12f : style.NameSize;
+            RectTransform titleRect = NonsenseUI.TopLeft("Title", rect, merged ? 14f : 12f, merged ? 6f : 7f,
+                merged ? width - 28f : style.CenterName ? width - 24f : width - 46f, merged ? 26f : 24f);
+            card.Title = NonsenseUI.Text(titleRect, string.Empty, titleSize, nameColor,
                 style.CenterName ? TextAlignmentOptions.Center : TextAlignmentOptions.TopLeft,
                 style.BoldName, false);
             ApplyText(card.Title);
@@ -449,8 +453,9 @@ namespace NonsenseMenu.Mods.Overlays
             RectTransform swatchRect = NonsenseUI.TopRight("Swatch", rect, 12f, 9f, 16f, 16f);
             card.Swatch = ApplyImage(NonsenseUI.Panel(swatchRect, Color.white, 4));
 
-            RectTransform bodyRect = NonsenseUI.TopLeft("Body", rect, 12f, 32f, width - 24f, 30f);
-            card.Body = NonsenseUI.Text(bodyRect, string.Empty, 12.5f, secondary,
+            RectTransform bodyRect = NonsenseUI.TopLeft("Body", rect, merged ? 14f : 12f, merged ? 30f : 32f,
+                width - (merged ? 28f : 24f), 30f);
+            card.Body = NonsenseUI.Text(bodyRect, string.Empty, merged ? (_big ? 13.5f : 12.5f) : 12.5f, secondary,
                 TextAlignmentOptions.TopLeft, false, false);
             ApplyText(card.Body);
             NonsenseTheme.Bind(card.Body, NonsenseRole.TextSecondary);
@@ -535,64 +540,73 @@ namespace NonsenseMenu.Mods.Overlays
             _builder.Length = 0;
             int lines = 0;
 
-            if (_showColorCode)
+            if (style.Merged)
             {
-                AppendLine(ColorCode(rigColor));
-                lines++;
+                AppendMergedLine(card, player, style);
+                lines = 1;
             }
-
-            if (_showId)
+            else
             {
-                AppendLine("ID " + player.ActorNumber + "  " + PlayerActions.ShortId(player.UserId));
-                lines++;
-            }
-
-            if (_showTagged)
-            {
-                AppendTagged(taggedKnown, tagged);
-                lines++;
-            }
-
-            if (!_compact)
-            {
-                if (_showPlatform)
+                if (_showColorCode)
                 {
-                    AppendLine("Platform  " + PlayerActions.SafePlatform(player));
+                    AppendLine(ColorCode(rigColor));
                     lines++;
                 }
 
-                if (_showPing)
+                if (_showId)
                 {
-                    AppendLine("Ping  " + PingProbe.Describe());
+                    AppendLine("ID " + player.ActorNumber + "  " + PlayerActions.ShortId(player.UserId));
                     lines++;
                 }
 
-                if (_showDistance)
+                if (_showTagged)
                 {
-                    AppendLine("Distance  " + card.Distance.ToString("0.0") + " m");
+                    AppendTagged(taggedKnown, tagged);
                     lines++;
                 }
 
-                if (_showCosmetics)
+                if (!_compact)
                 {
-                    AppendLine("Cosmetics  " + card.Cosmetics);
-                    lines++;
-                }
+                    if (_showPlatform)
+                    {
+                        AppendLine("Platform  " + PlayerActions.SafePlatform(player));
+                        lines++;
+                    }
 
-                if (_showFps)
-                {
-                    AppendLine("FPS  " + Mathf.RoundToInt(_fps));
-                    lines++;
-                }
+                    if (_showPing)
+                    {
+                        AppendLine("Ping  " + PingProbe.Describe());
+                        lines++;
+                    }
 
-                if (_showProps && AppendProps(player))
+                    if (_showDistance)
+                    {
+                        AppendLine("Distance  " + card.Distance.ToString("0.0") + " m");
+                        lines++;
+                    }
+
+                    if (_showCosmetics)
+                    {
+                        AppendLine("Cosmetics  " + card.Cosmetics);
+                        lines++;
+                    }
+
+                    if (_showFps)
+                    {
+                        int fps = PlayerActions.GetRigFps(card.Rig);
+                        AppendLine("FPS  " + (fps >= 0 ? fps.ToString() : "unknown"));
+                        lines++;
+                    }
+
+                    if (_showProps && AppendProps(player))
+                    {
+                        lines++;
+                    }
+                }
+                else if (_showProps && _maxProps > 0 && AppendProps(player))
                 {
                     lines++;
                 }
-            }
-            else if (_showProps && _maxProps > 0 && AppendProps(player))
-            {
-                lines++;
             }
 
             bool showTitle = _showName;
@@ -609,18 +623,78 @@ namespace NonsenseMenu.Mods.Overlays
 
             ApplyNameColor(card, style);
 
-            card.Swatch.gameObject.SetActive(_showSwatch);
+            card.Swatch.gameObject.SetActive(_showSwatch && !style.Merged);
 
-            float lineHeight = _compact ? 15.5f : 17f;
-            float top = showTitle ? 33f : 10f;
-            float height = top + Mathf.Max(1, lines) * lineHeight + 8f;
+            float lineHeight = style.Merged ? (_big ? 19f : 17f) : _compact ? 15.5f : 17f;
+            float top = style.Merged ? (showTitle ? 31f : 9f) : showTitle ? 33f : 10f;
+            float height = style.Merged ? top + Mathf.Max(1, lines) * lineHeight + 9f : top + Mathf.Max(1, lines) * lineHeight + 8f;
             float width = card.Width > 1f ? card.Width : style.CardWidth;
 
             card.RootRect.sizeDelta = new Vector2(width, height);
-            card.BodyRect.anchoredPosition = new Vector2(12f, -top);
-            card.BodyRect.sizeDelta = new Vector2(width - 24f, Mathf.Max(lineHeight, lines * lineHeight + 2f));
+            card.BodyRect.anchoredPosition = new Vector2(style.Merged ? 14f : 12f, -top);
+            card.BodyRect.sizeDelta = new Vector2(width - (style.Merged ? 28f : 24f), Mathf.Max(lineHeight, lines * lineHeight + 2f));
             card.Body.text = _builder.ToString();
             card.Swatch.color = rigColor;
+        }
+
+        /// <summary>Merged style row: tick, FPS, mods and five coloured status dots.</summary>
+        private void AppendMergedLine(Card card, NetPlayer player, OverlayStyle style)
+        {
+            Color tint = style.UseTint ? style.Tint : new Color(0.37f, 0.94f, 0.75f, 1f);
+            _builder.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(tint)).Append("><b>\u2713</b></color>");
+            _builder.Append("  <color=#B5B0A6>\u00B7</color> ");
+            if (_showFps)
+            {
+                int fps = card.Rig != null ? PlayerActions.GetRigFps(card.Rig) : -1;
+                string ft = fps >= 0 ? fps + " FPS" : "FPS ?";
+                Color fc = fps < 0 ? new Color(0.76f, 0.76f, 0.8f) : fps < 30 ? new Color(1f, 0.35f, 0.35f)
+                    : fps < 60 ? new Color(1f, 0.8f, 0.27f) : new Color(0.35f, 1f, 0.55f);
+                _builder.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(fc)).Append("><b>").Append(ft).Append("</b></color>");
+            }
+            else _builder.Append("<color=#B5B0A6>Live</color>");
+            _builder.Append(" <color=#B5B0A6>\u00B7</color> ");
+
+            int mods = 0;
+            bool illegal = false;
+            string first = null;
+            List<PlayerActions.CustomPropEntry> entries = PlayerActions.GetPlayerCustomPropEntries(player);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (string.IsNullOrEmpty(entries[i].DetectedMod)) continue;
+                mods++;
+                if (entries[i].IsIllegal) illegal = true;
+                if (first == null) first = entries[i].DetectedMod;
+            }
+            if (mods > 0)
+            {
+                string mt = mods == 1 ? first.ToUpperInvariant() + " Mod" : mods + " Mods";
+                Color mc = illegal ? new Color(1f, 0.35f, 0.35f) : new Color(0.96f, 0.62f, 0.82f);
+                _builder.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(mc)).Append("><b>").Append(EscapeTmp(mt)).Append("</b></color>");
+            }
+            else _builder.Append("<color=#B5B0A6>No Mods</color>");
+            _builder.Append("   ");
+
+            bool master = false;
+            try { master = player != null && player.IsMasterClient; } catch { }
+            bool tagged = card.Tagged;
+            bool talking = card.Rig != null && PlayerActions.IsRigSpeaking(card.Rig);
+            string plat = _showPlatform ? PlayerActions.PlatformTag(player, card.Rig) : null;
+            MergedDot(new Color(1f, 0.84f, 0.35f), true);
+            MergedDot(new Color(1f, 0.42f, 0.42f), tagged || master);
+            MergedDot(new Color(0.48f, 0.66f, 1f), !string.IsNullOrEmpty(plat));
+            MergedDot(new Color(0.48f, 0.92f, 0.56f), talking);
+            MergedDot(new Color(1f, 0.84f, 0.35f), mods > 0 || master);
+        }
+
+        private void MergedDot(Color c, bool on)
+        {
+            if (!on) c = Color.Lerp(new Color(0.38f, 0.36f, 0.42f, 1f), c, 0.5f);
+            _builder.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append(">\u25CF</color> ");
+        }
+
+        private static string EscapeTmp(string s)
+        {
+            return string.IsNullOrEmpty(s) ? string.Empty : s.Replace("<", "<noparse><</noparse>");
         }
 
         private void AppendLine(string value)
@@ -738,6 +812,7 @@ namespace NonsenseMenu.Mods.Overlays
         /// <summary>True when the name should follow the live theme color.</summary>
         private bool UsesThemeName(OverlayStyle style)
         {
+            if (style.UseTint) return false;
             if (_nameColor == 1) return true;
             if (_nameColor == 2 || _nameColor == 3) return false;
             return !style.WhiteName;
@@ -746,9 +821,13 @@ namespace NonsenseMenu.Mods.Overlays
         private void ApplyNameColor(Card card, OverlayStyle style)
         {
             int mode = _nameColor;
-            if (mode == 0) mode = style.WhiteName ? 2 : 1;
+            if (mode == 0) mode = style.UseTint ? 4 : style.WhiteName ? 2 : 1;
 
-            if (mode == 2)
+            if (mode == 4)
+            {
+                card.Title.color = style.Tint;
+            }
+            else if (mode == 2)
             {
                 card.Title.color = Color.white;
             }

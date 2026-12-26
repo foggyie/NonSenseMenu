@@ -124,6 +124,7 @@ namespace NonsenseMenu.UI
             {
                 if (_rootObj != null) _rootObj.SetActive(false);
                 if (_dotObj != null) _dotObj.SetActive(false);
+                FixedPointer.Hide(this);
             }
         }
 
@@ -287,23 +288,30 @@ namespace NonsenseMenu.UI
         {
             bool useRight = _config != null && _config.MenuHand.Value == 1;
 
-            // VR fingertip dot poking
+            // VR pointer: a fixed cursor on the glass card, not a dot riding on the hand.
             if (XRSettings.isDeviceActive && GorillaTagger.Instance != null)
             {
                 EnsureDot();
+                if (_dotObj != null && _dotObj.activeSelf) _dotObj.SetActive(false);
                 Transform pointerHand = useRight ? GorillaTagger.Instance.leftHandTransform : GorillaTagger.Instance.rightHandTransform;
-                if (pointerHand != null && _dotObj != null)
+                if (pointerHand != null)
                 {
-                    _dotObj.SetActive(true);
                     float rigScale = MenuAnchor.PlayerScale;
-                    Vector3 tipPos = pointerHand.position + pointerHand.forward * (0.055f * rigScale);
-                    _dotObj.transform.position = tipPos;
-                    _dotObj.transform.localScale = Vector3.one * (0.014f * rigScale);
-
+                    NonsenseMenu.Menu.VrPointerRay.Get(pointerHand, !useRight, rigScale,
+                        out Vector3 tipPos, out _);
                     // Convert fingertip world position into the glass card's local 2D plane
                     Vector3 local = _cardRect.InverseTransformPoint(tipPos);
                     // Within ~3.2cm of the glass surface (converted to canvas units)
                     float zThreshold = 0.032f * rigScale / Mathf.Max(0.0001f, _rootObj.transform.lossyScale.z);
+                    bool onCard = Mathf.Abs(local.x) <= CardWidth * 0.5f && Mathf.Abs(local.y) <= CardHeight * 0.5f &&
+                                  Mathf.Abs(local.z) <= zThreshold * 3f;
+                    // Fixed on the card surface in world space (clamped to the card so it stays visible).
+                    Vector3 surface = _cardRect.TransformPoint(new Vector3(
+                        Mathf.Clamp(local.x, -CardWidth * 0.5f, CardWidth * 0.5f),
+                        Mathf.Clamp(local.y, -CardHeight * 0.5f, CardHeight * 0.5f), 0f));
+                    FixedPointer.Show(this, surface, onCard, onCard && Mathf.Abs(local.z) <= zThreshold * 1.6f,
+                        _pokeHeld, Color.white);
+
                     // Steady Aim: one press per touch. The finger has to come back off
                     // the glass (a bit past the touch distance) before it can press again.
                     if (_pokeHeld && Mathf.Abs(local.z) > zThreshold * 1.6f) _pokeHeld = false;
@@ -323,9 +331,10 @@ namespace NonsenseMenu.UI
                     }
                 }
             }
-            else if (_dotObj != null)
+            else
             {
-                _dotObj.SetActive(false);
+                if (_dotObj != null && _dotObj.activeSelf) _dotObj.SetActive(false);
+                FixedPointer.Hide(this);
             }
 
             // PC desktop click support so it works seamlessly on PC too

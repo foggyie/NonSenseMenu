@@ -18,7 +18,8 @@ namespace NonsenseMenu.Mods.Visual.Shaders
     {
         private static readonly string[] PresetNames =
         {
-            "Custom", "Frosted Dusk", "Vivid", "Cinematic", "Soft Glow", "Crisp & Clean", "Neon Night", "Epic (RTX)"
+            "Custom", "Frosted Dusk", "Vivid", "Cinematic", "Soft Glow", "Crisp & Clean", "Neon Night", "Epic (RTX)",
+            "Night Sky (Aurora)", "Real Snow", "Real Rain"
         };
 
         private readonly PostPass _pass = new PostPass();
@@ -366,6 +367,15 @@ namespace NonsenseMenu.Mods.Visual.Shaders
             l.Fog = d.Fog; l.FogColor = d.FogColor; l.FogDensity = d.FogDensity; l.FogStart = d.FogStart;
             l.FogDistance = d.FogDistance; l.FogShape = d.FogShape; l.FogHeight = d.FogHeight;
             l.FogHeightFade = d.FogHeightFade; l.FogSky = d.FogSky;
+            // Extra effects belong to the look too (ray tracing switches stay as set).
+            l.SunRays = d.SunRays; l.PlayerShadows = d.PlayerShadows; l.ShadowSoftness = d.ShadowSoftness;
+            l.Clouds = d.Clouds; l.CloudHeight = d.CloudHeight; l.CloudThickness = d.CloudThickness; l.CloudSpeed = d.CloudSpeed;
+            l.LightGlow = d.LightGlow; l.LightSmoke = d.LightSmoke;
+            l.WetInRain = d.WetInRain; l.Wetness = d.Wetness; l.Puddles = d.Puddles; l.Ripples = d.Ripples;
+            l.Diffuse = d.Diffuse; l.DiffuseSoftness = d.DiffuseSoftness; l.SkyFill = d.SkyFill;
+            l.AreaLights = d.AreaLights; l.LampAreaLights = d.LampAreaLights; l.LampSize = d.LampSize;
+            l.Subsurface = d.Subsurface; l.SubsurfacePlayersOnly = d.SubsurfacePlayersOnly; l.SubsurfaceRadius = d.SubsurfaceRadius;
+            l.Translucency = d.Translucency; l.SubsurfaceColor = d.SubsurfaceColor;
 
             switch (index)
             {
@@ -432,6 +442,67 @@ namespace NonsenseMenu.Mods.Visual.Shaders
                     l.Diffuse = 0.5f; l.DiffuseSoftness = 0.35f; l.SkyFill = 0.5f;
                     l.AreaLights = 1f; l.LampAreaLights = true;
                     l.Subsurface = 0.5f; l.SubsurfacePlayersOnly = true;
+                    break;
+                case 8: // Night Sky (Aurora): starry pink-and-teal night, glowing clouds and lights
+                    l.BloomIntensity = 1.25f; l.BloomThreshold = 0.62f; l.BloomRadius = 0.9f;
+                    l.BloomTint = new Color(1f, 0.9f, 1f, 1f);
+                    l.Sharpen = 0.45f; l.Exposure = 0.12f; l.Contrast = 1.14f;
+                    l.Saturation = 1.35f; l.Vibrance = 0.42f; l.Temperature = -0.16f; l.Tint = 0.10f;
+                    l.ShadowTint = PostPass.TintFrom(new Color(0.30f, 0.28f, 0.95f));
+                    l.HighlightTint = PostPass.TintFrom(new Color(1f, 0.66f, 0.82f));
+                    l.SplitStrength = 0.55f; l.Tonemap = true;
+                    l.Vignette = 0.28f; l.VignetteColor = new Color(0.04f, 0.03f, 0.12f, 1f);
+                    l.ChromaticAberration = 0.1f; l.FilmGrain = 0.03f;
+                    l.Fog = true; l.FogShape = 2; l.FogColor = new Color(0.24f, 0.22f, 0.46f, 1f);
+                    l.FogDensity = 0.24f; l.FogStart = 10f; l.FogDistance = 150f;
+                    l.FogHeight = 5f; l.FogHeightFade = 18f; l.FogSky = 0.08f;
+                    l.Clouds = 0.55f; l.CloudHeight = 180f; l.CloudThickness = 150f; l.CloudSpeed = 0.25f;
+                    l.LightGlow = 0.65f; l.LightSmoke = 0.55f;
+                    l.Diffuse = 0.35f; l.DiffuseSoftness = 0.4f; l.SkyFill = 0.65f;
+                    l.Subsurface = 0.35f; l.SubsurfacePlayersOnly = true;
+                    break;
+                case 9: // Real Snow: crisp, glowing snow with warm lamps and violet shade
+                    l.BloomIntensity = 1.35f; l.BloomThreshold = 0.58f; l.BloomRadius = 0.95f;
+                    l.BloomTint = new Color(1f, 0.95f, 1f, 1f);
+                    l.Sharpen = 0.5f; l.Exposure = 0.22f; l.Contrast = 1.16f;
+                    l.Saturation = 1.3f; l.Vibrance = 0.38f; l.Temperature = -0.16f; l.Tint = 0.08f;
+                    l.ShadowTint = PostPass.TintFrom(new Color(0.36f, 0.32f, 0.95f));
+                    l.HighlightTint = PostPass.TintFrom(new Color(1f, 0.78f, 0.62f));
+                    l.SplitStrength = 0.45f; l.Tonemap = true;
+                    l.Vignette = 0.22f; l.VignetteColor = new Color(0.06f, 0.04f, 0.14f, 1f);
+                    l.ChromaticAberration = 0.08f; l.FilmGrain = 0.03f;
+                    l.Fog = true; l.FogShape = 2; l.FogColor = new Color(0.58f, 0.54f, 0.80f, 1f);
+                    l.FogDensity = 0.28f; l.FogStart = 6f; l.FogDistance = 110f;
+                    l.FogHeight = 7f; l.FogHeightFade = 16f; l.FogSky = 0.15f;
+                    l.Clouds = 0.7f; l.CloudHeight = 170f; l.CloudThickness = 150f; l.CloudSpeed = 0.2f;
+                    l.LightGlow = 0.7f; l.LightSmoke = 0.45f;
+                    l.Diffuse = 0.45f; l.DiffuseSoftness = 0.35f; l.SkyFill = 0.6f;
+                    l.Subsurface = 0.45f; l.SubsurfaceRadius = 0.55f; l.Translucency = 0.35f;
+                    l.PlayerShadows = 0.7f; l.ShadowSoftness = 0.5f;
+                    l.RayTracing = true; l.RayBounce = 0.9f; l.RayShadows = 0.45f; l.RayLength = 2.5f;
+                    l.Reflections = 0.75f; l.ReflectWalls = 0.05f; l.SunRays = 0.35f;
+                    break;
+                case 10: // Real Rain: dark downpour, mirror-wet streets, smoky lamp halo
+                    l.BloomIntensity = 1.2f; l.BloomThreshold = 0.68f; l.BloomRadius = 0.85f;
+                    l.BloomTint = new Color(1f, 0.9f, 0.84f, 1f);
+                    l.Sharpen = 0.55f; l.Exposure = 0.02f; l.Contrast = 1.18f;
+                    l.Saturation = 1.32f; l.Vibrance = 0.42f; l.Temperature = -0.14f;
+                    l.ShadowTint = PostPass.TintFrom(new Color(0.25f, 0.35f, 0.85f));
+                    l.HighlightTint = PostPass.TintFrom(new Color(1f, 0.72f, 0.46f));
+                    l.SplitStrength = 0.4f; l.Tonemap = true;
+                    l.Vignette = 0.32f; l.VignetteColor = new Color(0.04f, 0.05f, 0.12f, 1f);
+                    l.ChromaticAberration = 0.1f; l.FilmGrain = 0.05f;
+                    l.Fog = true; l.FogShape = 1; l.FogColor = new Color(0.16f, 0.18f, 0.28f, 1f);
+                    l.FogDensity = 0.32f; l.FogStart = 5f; l.FogDistance = 90f;
+                    l.FogHeight = 6f; l.FogHeightFade = 14f; l.FogSky = 0.1f;
+                    l.Clouds = 0.85f; l.CloudHeight = 150f; l.CloudThickness = 160f; l.CloudSpeed = 0.55f;
+                    l.LightGlow = 0.85f; l.LightSmoke = 0.75f;
+                    l.WetInRain = true; l.Wetness = 0.55f; l.Puddles = 0.85f; l.Ripples = true;
+                    l.Diffuse = 0.4f; l.DiffuseSoftness = 0.4f; l.SkyFill = 0.4f;
+                    l.Subsurface = 0.25f; l.SubsurfacePlayersOnly = true;
+                    l.PlayerShadows = 0.75f; l.ShadowSoftness = 0.45f;
+                    l.RayTracing = true; l.RayBounce = 1.0f; l.RayShadows = 0.5f; l.RayLength = 2.5f;
+                    l.Reflections = 1.15f; l.ReflectWalls = 0.25f; l.SunRays = 0f;
                     break;
             }
         }

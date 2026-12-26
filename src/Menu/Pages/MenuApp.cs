@@ -776,14 +776,12 @@ namespace NonsenseMenu.Menu
         {
             var visual = FeatureCatalog.BuildPage(config, "Visual", "HUD, ESP and target markers", NonsenseIcon.Eye, menu);
 
-            // Both rig overlays draw on remote gorilla rigs, so they live
-            // together as plain feature toggles (gear opens the mod settings).
+            // One unified see-through HUD nametag on remote gorilla rigs
+            // (gear opens its merged card style, FPS, speed and dot settings).
             var rigs = visual.Section("Player Tags",
-                "Display-only labels and cards drawn above remote gorilla rigs");
+                "Display-only HUD nametags drawn above remote gorilla rigs");
             AddRigOverlayToggle(rigs, menu, "Name Tags",
-                "Name plate above each player's gorilla rig");
-            AddRigOverlayToggle(rigs, menu, "Player HUD",
-                "Information card above each player's gorilla rig");
+                "Unified see-through HUD nametag: mint merged card, FPS/mods row and status dots");
 
             // The talking panel follows the camera instead of a rig, so it
             // gets its own small section.
@@ -867,7 +865,7 @@ namespace NonsenseMenu.Menu
             if (section == null) return;
 
             Mod mod = ModRegistry.Find(modName);
-            if (mod == null) return;
+            if (mod == null || mod.Hidden) return;
 
             Mod captured = mod;
             System.Action openSettings = null;
@@ -1501,10 +1499,9 @@ namespace NonsenseMenu.Menu
                 value => config.HudEnabled.Value = value,
                 true,
                 () => menu.OpenModuleSettings("hud"));
-            ModuleSettings.AddHudModRow(hudMods, menu, "Player HUD", "3D telemetry card floating above each player");
+            ModuleSettings.AddHudModRow(hudMods, menu, "Name Tags", "Unified see-through HUD nametag: merged card, FPS/mods row and status dots");
             ModuleSettings.AddHudModRow(hudMods, menu, "Frosted Glass HUD", "Head or wrist frosted glass HUD with hand-to-target tracer beam");
             ModuleSettings.AddHudModRow(hudMods, menu, "Windows VR Overlay", "Bring Windows 10/11 apps into VR (HUD docked or stationary, laser, mouse & keyboard)");
-            ModuleSettings.AddHudModRow(hudMods, menu, "Name Tags", "Clean overhead nameplate above each player");
             ModuleSettings.AddHudModRow(hudMods, menu, "Talking Players", "Live speaker list with player-colored badges");
             ModuleSettings.AddHudModRow(hudMods, menu, "Proximity Radar", "360° circular radar scanner with player blips");
             ModuleSettings.AddHudModRow(hudMods, menu, "Input Visualizer", "Live controller stick pads, triggers and buttons");

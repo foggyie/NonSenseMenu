@@ -329,11 +329,13 @@ namespace NonsenseMenu.Menu
         public readonly ConfigEntry<bool> AutoSave;
         public readonly ConfigEntry<float> AutoSaveInterval;
         internal bool IsDirty;
+        // Goes up whenever any setting changes, so menus can refresh with a cheap key.
+        internal int Revision;
 
         public MenuConfig(ConfigFile config)
         {
             File = config;
-            File.SettingChanged += (_, __) => IsDirty = true;
+            File.SettingChanged += (_, __) => { IsDirty = true; Revision++; };
 
             bool previousSaveOnSet = config.SaveOnConfigSet;
             config.SaveOnConfigSet = false;
@@ -386,8 +388,8 @@ namespace NonsenseMenu.Menu
                 "Window",
                 "Menu Style",
                 0,
-                new ConfigDescription("0 = Nonsense Window (macOS), 1 = Glass Handheld (Wrist & Dot), 2 = Dear ImGui, 3 = Wave, 4 = Fateful, 5 = Flow, 6 = Sketch, 7 = Click GUI, 8 = Aura, 9 = Orbit, 10 = Template, 11 = Synapse, 12 = Onyx",
-                    new AcceptableValueRange<int>(0, 12)));
+                new ConfigDescription("0 = Nonsense Window (macOS), 1 = Glass Handheld (Wrist & Dot), 2 = Dear ImGui, 3 = Wave, 4 = Fateful, 5 = Flow, 6 = Sketch, 7 = Click GUI, 8 = Aura, 9 = Orbit, 10 = Template, 11 = Synapse, 12 = Onyx, 13 = Xerx, 14 = Minecraft",
+                    new AcceptableValueRange<int>(0, 14)));
 
             WaveSize = config.Bind("Wave", "Size", 0.9f,
                 new ConfigDescription("Width of the Wave menu in VR (meters)", new AcceptableValueRange<float>(0.4f, 1.8f)));
@@ -1471,6 +1473,7 @@ namespace NonsenseMenu.Menu
             AutoSave.Value = true;
             AutoSaveInterval.Value = 10f;
             IsDirty = true;
+            Revision++;
         }
     }
 }

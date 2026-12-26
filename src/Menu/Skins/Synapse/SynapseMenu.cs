@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using BepInEx.Configuration;
 using NonsenseMenu.Mods.Core;
+using NonsenseMenu.Mods.Visual.Shaders;
 using NonsenseMenu.UI;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,12 @@ namespace NonsenseMenu.Menu.Skins
     /// (a star on mods to pin them to Favorites, &lt; &gt; on values), big
     /// &lt; &gt; page buttons at the bottom and the page number in the corner.
     ///
+    /// Settings has its own "Shader menu" with live glass customization:
+    /// Classic, Frosted, Liquid and Polished glass surfaces (the shaders are
+    /// built into Nonsense's shader bundle; the frosted/liquid/polished ones
+    /// show the blurred scene behind the menu), plus tint, glow, opacity,
+    /// grain, clarity, corner radius, row glass and sheen controls and presets.
+    ///
     /// Holding, dropping, the open/close animation, touch-to-press and the
     /// floating search keyboard follow ii's StupidTemplate by ZlothY29IQ
     /// (Apache-2.0, https://github.com/ZlothY29IQ/StupidTemplate); drawn here
@@ -35,6 +42,13 @@ namespace NonsenseMenu.Menu.Skins
         internal const int Style = 11;
         private const string Section = "Synapse";
         private const string OwnGroup = "Synapse";
+        private const string ShaderGroup = "Shader menu";
+
+        private static readonly string[] ShaderNames = { "Classic", "Frosted Glass", "Liquid Glass", "Polished Glass" };
+        private static readonly string[] ShaderKeys = { null, "Nonsense/UI/Glass", "Nonsense/UI/LiquidGlass", "Nonsense/UI/LiquidGlassPolished" };
+        private static readonly string[] GlassTintNames = { "Dark", "Light", "Theme", "Accent" };
+        private static readonly string[] GlassPresetNames = { "Liquid Glass", "Polished Glass", "Frosted Purple", "Midnight Clear", "Neon Glass", "Classic Solid" };
+        private static readonly string[] MotionNames = { "Smooth", "Snappy", "Bouncy", "Cinematic", "Off" };
 
         // Layout, in panel units (top-left origin).
         private const float W = 560f, H = 850f, M = 18f;
@@ -86,10 +100,13 @@ namespace NonsenseMenu.Menu.Skins
 
         private sealed class Hit
         {
-            public float X, Y, Bw, Bh;
+            public string Name;
+            public float X, Y, Bw, Bh, FaceW, FaceH;
             public Action Click;
             public Image Img;
+            public RectTransform Rect;
             public Color Base, Over;
+            public float HoverT, PulseAt = -1f;
         }
 
         private NonsenseMenuBehaviour _menu;
@@ -97,14 +114,27 @@ namespace NonsenseMenu.Menu.Skins
         private ConfigEntry<int> _theme;
         private ConfigEntry<float> _size;
         private ConfigEntry<bool> _holdToOpen, _dropOnClose, _laserOn, _stars, _animate, _flip;
+        private ConfigEntry<int> _motion, _shader, _glassTint, _glassRadius;
+        private ConfigEntry<float> _glassTintAmount, _glassOpacity, _glassClarity, _glassGrain, _glassGlow;
+        private ConfigEntry<bool> _rowGlass, _glassSheen;
+        private readonly Dictionary<string, Material> _glassMats = new Dictionary<string, Material>();
+        private readonly HashSet<string> _glassUsed = new HashSet<string>();
 
         private bool _built, _open, _active, _dirty;
         private float _vis;
         private Canvas _canvas;
         private CanvasScaler _scaler;
-        private RectTransform _canvasRect, _panel, _root, _cursorRect;
+        private RectTransform _canvasRect, _panel, _root, _content, _parent, _cursorRect;
+        private CanvasGroup _contentGroup;
         private Image _cursorRing;
         private LineRenderer _laser;
+        private string _builtNavKey;
+        private float _pageAnimAt = -10f;
+        private string _pulseName;
+        private float _pulseAt = -10f;
+        private Vector2 _cursorLocal;
+        private bool _cursorInit;
+        private float _cursorHot, _cursorPress;
 
         private readonly List<Row> _rows = new List<Row>();
         private readonly List<Hit> _hits = new List<Hit>();
@@ -174,7 +204,18 @@ namespace NonsenseMenu.Menu.Skins
             _laserOn = f.Bind(Section, "Laser Pointer", false, "VR: also point with the other hand and pull the trigger to press (touching always works)");
             _stars = f.Bind(Section, "Favorite Stars", true, "Show a star on each mod to pin it to Favorites");
             _animate = f.Bind(Section, "Animate", true, "The menu grows in when it opens and shrinks away when it closes");
+            _motion = f.Bind(Section, "Motion", 0, new ConfigDescription("Menu animation feel: 0 Smooth, 1 Snappy, 2 Bouncy, 3 Cinematic, 4 Off", new AcceptableValueRange<int>(0, MotionNames.Length - 1)));
             _flip = f.Bind(Section, "Flip Side", false, "VR: show the menu on the other side of your hand (if it faces away from you)");
+            _shader = f.Bind(Section, "Shader", 2, new ConfigDescription("Menu glass shader: 0 Classic, 1 Frosted Glass, 2 Liquid Glass, 3 Polished Glass", new AcceptableValueRange<int>(0, ShaderNames.Length - 1)));
+            _glassTint = f.Bind(Section, "Glass Tint", 2, new ConfigDescription("0 Dark, 1 Light, 2 Theme, 3 Accent", new AcceptableValueRange<int>(0, GlassTintNames.Length - 1)));
+            _glassTintAmount = f.Bind(Section, "Glass Tint Strength", 0.62f, new ConfigDescription("How much colour is laid over the blurred scene (low = clearer glass)", new AcceptableValueRange<float>(0f, 1f)));
+            _glassOpacity = f.Bind(Section, "Glass Opacity", 0.90f, new ConfigDescription("How opaque the glass surface is", new AcceptableValueRange<float>(0.35f, 1f)));
+            _glassClarity = f.Bind(Section, "Glass Clarity", 1f, new ConfigDescription("Brightness of the scene behind the glass", new AcceptableValueRange<float>(0.8f, 1.4f)));
+            _glassGrain = f.Bind(Section, "Glass Grain", 0.015f, new ConfigDescription("Fine noise on the glass surface (0.015 = 1.5%)", new AcceptableValueRange<float>(0f, 0.08f)));
+            _glassGlow = f.Bind(Section, "Glass Glow", 1f, new ConfigDescription("Strength of the glass rim, gloss and sheen highlights", new AcceptableValueRange<float>(0f, 1.5f)));
+            _glassRadius = f.Bind(Section, "Corner Radius", 34, new ConfigDescription("Corner radius of the glass panel and rows", new AcceptableValueRange<int>(18, 40)));
+            _rowGlass = f.Bind(Section, "Row Glass", true, "Draw rows and buttons as glass too (off: only the panel is glass)");
+            _glassSheen = f.Bind(Section, "Glass Sheen", true, "Move a soft reflection sweep across glass surfaces");
             Application.onBeforeRender += BeforeRender;
         }
 
@@ -217,6 +258,8 @@ namespace NonsenseMenu.Menu.Skins
         {
             Application.onBeforeRender -= BeforeRender;
             PadNav.Unregister(this);
+            foreach (Material m in _glassMats.Values) if (m != null) Destroy(m);
+            _glassMats.Clear();
             if (_canvasRect != null) Destroy(_canvasRect.gameObject);
             if (_laser != null) Destroy(_laser.gameObject);
         }
@@ -261,6 +304,8 @@ namespace NonsenseMenu.Menu.Skins
                     else VrInput_();
                 }
                 Refresh();
+                AnimateVisuals();
+                if (_open || _vis > 0.01f) UpdateGlass();
             }
             catch (Exception e) { Plugin.Log?.LogError("Synapse menu: " + e); }
         }
@@ -268,7 +313,8 @@ namespace NonsenseMenu.Menu.Skins
         private void Animate()
         {
             float target = _open ? 1f : 0f;
-            bool animate = _animate == null || _animate.Value;
+            int motion = MotionIndex;
+            bool animate = (_animate == null || _animate.Value) && motion != 4;
             if (!animate)
             {
                 // No animation: shown at once; a dropped menu still falls for a moment.
@@ -278,13 +324,101 @@ namespace NonsenseMenu.Menu.Skins
             }
             else
             {
-                float speed = _open ? 14f : (_dropping ? 5f : 12f);
+                float mul = motion == 1 ? 2f : motion == 3 ? 0.62f : 1f;
+                float speed = (_open ? 14f : (_dropping ? 5f : 12f)) * mul;
                 _vis = Mathf.Lerp(_vis, target, 1f - Mathf.Exp(-speed * Time.unscaledDeltaTime));
                 if (_open && _vis > 0.995f) _vis = 1f;
                 if (!_open && _vis < 0.01f) _vis = 0f;
             }
             float shown = animate ? _vis : (_vis > 0f ? 1f : 0f);
-            if (_panel != null) _panel.localScale = new Vector3(shown, shown, 1f);
+            if (_panel == null) return;
+            // Motion styles shape the open/close: Cubic for Snappy, back-out
+            // overshoot for Bouncy, a slow rise with a tilt for Cinematic.
+            float display = shown;
+            if (animate)
+            {
+                float t = Mathf.Clamp01(shown);
+                if (motion == 1) display = 1f - Mathf.Pow(1f - t, 3f);
+                else if (motion == 2) display = EaseOutBack(t);
+                else if (motion == 3) display = t * t * (3f - 2f * t);
+            }
+            float slide = 0f;
+            if (animate && motion >= 1)
+            {
+                float rest = 1f - Mathf.Clamp01(display);
+                slide = (motion == 3 ? 26f : motion == 2 ? 16f : 8f) * rest;
+            }
+            _panel.localScale = new Vector3(display, display, 1f);
+            _panel.localRotation = animate && motion == 3 ? Quaternion.Euler(0f, 0f, -3f * (1f - Mathf.Clamp01(display))) : Quaternion.identity;
+            _panel.anchoredPosition = new Vector2(0f, -slide);
+        }
+
+        private static float EaseOutCubic(float t)
+        {
+            t = 1f - Mathf.Clamp01(t);
+            return 1f - t * t * t;
+        }
+
+        private static float EaseOutBack(float t)
+        {
+            t = Mathf.Clamp01(t);
+            const float c1 = 1.70158f, c3 = c1 + 1f;
+            float u = t - 1f;
+            return 1f + c3 * u * u * u + c1 * u * u;
+        }
+
+        private int MotionIndex { get { return _motion != null ? Mathf.Clamp(_motion.Value, 0, MotionNames.Length - 1) : 0; } }
+
+        /// <summary>Hover fades, press pulses, page slide/fade and cursor glide, all frame-rate independent.</summary>
+        private void AnimateVisuals()
+        {
+            if (!_built) return;
+            int motion = MotionIndex;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            if (_contentGroup != null && _content != null)
+            {
+                float dur = motion == 1 ? 0.14f : motion == 2 ? 0.30f : motion == 3 ? 0.36f : motion == 4 ? 0f : 0.20f;
+                float t = dur <= 0f ? 1f : Mathf.Clamp01((Time.unscaledTime - _pageAnimAt) / dur);
+                float ease = motion == 2 ? EaseOutBack(t) : motion == 3 ? t * t * (3f - 2f * t) : EaseOutCubic(t);
+                float off = (1f - Mathf.Clamp01(ease)) * (motion == 3 ? 22f : motion == 2 ? 16f : 10f);
+                _contentGroup.alpha = motion == 4 ? 1f : Mathf.Clamp01(t * 1.7f);
+                _content.anchoredPosition = new Vector2(0f, -off);
+            }
+
+            float hoverSpeed = motion == 1 ? 32f : motion == 2 ? 18f : motion == 3 ? 10f : 16f;
+            float pressAmp = motion == 1 ? 0.035f : motion == 2 ? 0.06f : motion == 3 ? 0.025f : 0.03f;
+            for (int i = 0; i < _hits.Count; i++)
+            {
+                Hit h = _hits[i];
+                if (h == null || h.Img == null) continue;
+                float target = ReferenceEquals(h, _hover) ? 1f : 0f;
+                if (motion == 4) h.HoverT = target;
+                else
+                {
+                    h.HoverT = Mathf.Lerp(h.HoverT, target, 1f - Mathf.Exp(-hoverSpeed * dt));
+                    if (Mathf.Abs(h.HoverT - target) < 0.001f) h.HoverT = target;
+                }
+                float s = 1f;
+                if (h.PulseAt >= 0f)
+                {
+                    if (motion == 4) h.PulseAt = -1f;
+                    else
+                    {
+                        float pt = (Time.unscaledTime - h.PulseAt) / 0.20f;
+                        if (pt >= 1f) h.PulseAt = -1f;
+                        else s = 1f - pressAmp * Mathf.Sin(Mathf.PI * Mathf.Clamp01(pt));
+                    }
+                }
+                h.Img.color = Color.Lerp(h.Base, h.Over, h.HoverT);
+                if (h.Rect != null)
+                {
+                    h.Rect.localScale = new Vector3(s, s, 1f);
+                    float fw = h.FaceW > 0f ? h.FaceW : h.Bw;
+                    float fh = h.FaceH > 0f ? h.FaceH : h.Bh;
+                    h.Rect.anchoredPosition = new Vector2(h.X + fw * 0.5f * (1f - s), -(h.Y + fh * 0.5f * (1f - s)));
+                }
+            }
         }
 
         // -----------------------------------------------------------------
@@ -415,7 +549,11 @@ namespace NonsenseMenu.Menu.Skins
         {
             if (_tab < 0) return new List<string>();
             List<string> groups = PageLines.Groups(CurrentPage());
-            if (_tab == SettingsTab) groups.Insert(0, OwnGroup);
+            if (_tab == SettingsTab)
+            {
+                groups.Insert(0, OwnGroup);
+                groups.Insert(1, ShaderGroup);
+            }
             return groups;
         }
 
@@ -466,6 +604,7 @@ namespace NonsenseMenu.Menu.Skins
                 return;
             }
             if (_groupName == OwnGroup) { BuildOwnSettings(); return; }
+            if (_groupName == ShaderGroup) { BuildShaderMenu(); return; }
 
             NonsensePage page = CurrentPage();
             if (page == null)
@@ -656,11 +795,17 @@ namespace NonsenseMenu.Menu.Skins
                     Inc = () => z.Value = Mathf.Clamp(Mathf.Round((z.Value + 0.1f) * 10f) / 10f, 0.6f, 1.6f)
                 });
             }
+            _rows.Add(new Row
+            {
+                Kind = RowKind.Open, Label = "Shader menu", Value = ShaderNames[ShaderIndex],
+                Click = () => OpenGroup(ShaderGroup)
+            });
             AddSwitch("Hold to open", _holdToOpen);
             AddSwitch("Drop on close", _dropOnClose);
             AddSwitch("Laser pointer", _laserOn);
             AddSwitch("Favorite stars", _stars);
             AddSwitch("Animate", _animate);
+            AddChoice("Motion", _motion, MotionNames);
             AddSwitch("Flip side", _flip);
             if (_config != null)
             {
@@ -689,6 +834,248 @@ namespace NonsenseMenu.Menu.Skins
         {
             if (entry == null) return;
             _rows.Add(new Row { Kind = RowKind.Toggle, Label = label, On = entry.Value, Click = () => entry.Value = !entry.Value });
+        }
+
+        /// <summary>Settings → Shader menu: live glass shader and glass look settings.</summary>
+        private void BuildShaderMenu()
+        {
+            _rows.Add(new Row { Kind = RowKind.Header, Label = "Shader" });
+            AddChoice("Menu shader", _shader, ShaderNames);
+            int style = ShaderIndex;
+            bool ready = style == 0 || PostShaders.Find(ShaderKeys[style]) != null;
+            string status = style == 0 ? "Classic (no shader)" : ready ? (GlassBackdrop.Live ? "Running" : "Ready") : "Missing (solid fallback)";
+            _rows.Add(new Row { Kind = RowKind.Info, Label = "Glass shader", Value = status });
+
+            _rows.Add(new Row { Kind = RowKind.Header, Label = "Glass" });
+            AddChoice("Glass tint", _glassTint, GlassTintNames);
+            AddValue("Tint strength", _glassTintAmount, 0.05f, 0f, 1f, Percent);
+            AddValue("Opacity", _glassOpacity, 0.05f, 0.35f, 1f, Percent);
+            AddValue("Clarity", _glassClarity, 0.05f, 0.8f, 1.4f, Percent);
+            AddValue("Grain", _glassGrain, 0.005f, 0f, 0.08f, v => (v * 1000f).ToString("0.#", CultureInfo.InvariantCulture));
+            AddValue("Glow", _glassGlow, 0.05f, 0f, 1.5f, Percent);
+            if (_glassRadius != null)
+            {
+                ConfigEntry<int> r = _glassRadius;
+                _rows.Add(new Row
+                {
+                    Kind = RowKind.Value, Label = "Corner radius", Value = r.Value.ToString(CultureInfo.InvariantCulture),
+                    Dec = () => r.Value = Mathf.Clamp(r.Value - 2, 18, 40),
+                    Inc = () => r.Value = Mathf.Clamp(r.Value + 2, 18, 40)
+                });
+            }
+            AddSwitch("Row glass", _rowGlass);
+            AddSwitch("Glass sheen", _glassSheen);
+
+            _rows.Add(new Row { Kind = RowKind.Header, Label = "Motion" });
+            AddChoice("Menu motion", _motion, MotionNames);
+            _rows.Add(new Row { Kind = RowKind.Info, Label = "Motion effects", Value = "hover, press, page slide, cursor" });
+
+            _rows.Add(new Row { Kind = RowKind.Header, Label = "Presets" });
+            for (int i = 0; i < GlassPresetNames.Length; i++)
+            {
+                int preset = i;
+                _rows.Add(new Row
+                {
+                    Kind = RowKind.Action, Label = GlassPresetNames[i], Value = "apply",
+                    Click = () => ApplyGlassPreset(preset)
+                });
+            }
+            _rows.Add(new Row { Kind = RowKind.Info, Label = "Preview", Value = "changes apply live" });
+        }
+
+        private static string Percent(float v) { return Mathf.RoundToInt(v * 100f).ToString(CultureInfo.InvariantCulture) + "%"; }
+
+        private void AddChoice(string label, ConfigEntry<int> entry, string[] names)
+        {
+            if (entry == null) return;
+            ConfigEntry<int> e = entry;
+            _rows.Add(new Row
+            {
+                Kind = RowKind.Value, Label = label, Value = names[Mathf.Clamp(e.Value, 0, names.Length - 1)],
+                Dec = () => e.Value = (e.Value + names.Length - 1) % names.Length,
+                Inc = () => e.Value = (e.Value + 1) % names.Length
+            });
+        }
+
+        private void AddValue(string label, ConfigEntry<float> entry, float step, float min, float max, Func<float, string> fmt)
+        {
+            if (entry == null) return;
+            ConfigEntry<float> e = entry;
+            Func<float, float> clamp = v => Mathf.Clamp(Mathf.Round(v / step) * step, min, max);
+            _rows.Add(new Row
+            {
+                Kind = RowKind.Value, Label = label, Value = fmt(clamp(e.Value)),
+                Dec = () => e.Value = clamp(e.Value - step),
+                Inc = () => e.Value = clamp(e.Value + step)
+            });
+        }
+
+        private static void SetEntry<T>(ConfigEntry<T> entry, T value) { if (entry != null) entry.Value = value; }
+
+        private void ApplyGlassPreset(int preset)
+        {
+            switch (preset)
+            {
+                case 0: // Liquid Glass
+                    SetEntry(_shader, 2); SetEntry(_glassTint, 2); SetEntry(_glassTintAmount, 0.62f);
+                    SetEntry(_glassOpacity, 0.90f); SetEntry(_glassClarity, 1f); SetEntry(_glassGrain, 0.015f);
+                    SetEntry(_glassGlow, 1f); SetEntry(_glassRadius, 34); SetEntry(_rowGlass, true); SetEntry(_glassSheen, true);
+                    break;
+                case 1: // Polished Glass
+                    SetEntry(_shader, 3); SetEntry(_glassTint, 2); SetEntry(_glassTintAmount, 0.58f);
+                    SetEntry(_glassOpacity, 0.92f); SetEntry(_glassClarity, 1f); SetEntry(_glassGrain, 0.012f);
+                    SetEntry(_glassGlow, 1.1f); SetEntry(_glassRadius, 34); SetEntry(_rowGlass, true); SetEntry(_glassSheen, true);
+                    break;
+                case 2: // Frosted Purple
+                    SetEntry(_shader, 1); SetEntry(_glassTint, 2); SetEntry(_glassTintAmount, 0.55f);
+                    SetEntry(_glassOpacity, 0.95f); SetEntry(_glassClarity, 1f); SetEntry(_glassGrain, 0.025f);
+                    SetEntry(_glassGlow, 0.8f); SetEntry(_glassRadius, 34); SetEntry(_rowGlass, true); SetEntry(_glassSheen, false);
+                    break;
+                case 3: // Midnight Clear
+                    SetEntry(_shader, 2); SetEntry(_glassTint, 0); SetEntry(_glassTintAmount, 0.40f);
+                    SetEntry(_glassOpacity, 0.72f); SetEntry(_glassClarity, 1.05f); SetEntry(_glassGrain, 0.01f);
+                    SetEntry(_glassGlow, 1.15f); SetEntry(_glassRadius, 24); SetEntry(_rowGlass, true); SetEntry(_glassSheen, true);
+                    break;
+                case 4: // Neon Glass
+                    SetEntry(_shader, 3); SetEntry(_glassTint, 2); SetEntry(_glassTintAmount, 0.46f);
+                    SetEntry(_glassOpacity, 0.82f); SetEntry(_glassClarity, 1.10f); SetEntry(_glassGrain, 0.01f);
+                    SetEntry(_glassGlow, 1.4f); SetEntry(_glassRadius, 38); SetEntry(_rowGlass, true); SetEntry(_glassSheen, true);
+                    break;
+                default: // Classic Solid
+                    SetEntry(_shader, 0); SetEntry(_rowGlass, false); SetEntry(_glassSheen, false);
+                    break;
+            }
+            _dirty = true;
+        }
+
+        // -----------------------------------------------------------------
+        // Glass surfaces
+        // -----------------------------------------------------------------
+        private int ShaderIndex { get { return _shader != null ? Mathf.Clamp(_shader.Value, 0, ShaderNames.Length - 1) : 0; } }
+        private int PanelRadius { get { return _glassRadius != null ? Mathf.Clamp(_glassRadius.Value, 18, 40) : 34; } }
+        private int RowRadius { get { return Mathf.Clamp(Mathf.RoundToInt(PanelRadius * 0.47f), 10, 22); } }
+        private bool GlassPanels { get { int s = ShaderIndex; return s > 0 && PostShaders.Find(ShaderKeys[s]) != null; } }
+        private bool GlassRows { get { return GlassPanels && (_rowGlass == null || _rowGlass.Value); } }
+
+        private Color GlassTintColor(Theme th)
+        {
+            int t = _glassTint != null ? Mathf.Clamp(_glassTint.Value, 0, GlassTintNames.Length - 1) : 2;
+            switch (t)
+            {
+                case 0: return new Color(0.05f, 0.06f, 0.08f, 1f);
+                case 1: return new Color(0.90f, 0.92f, 0.96f, 1f);
+                case 3: return new Color(th.On.r, th.On.g, th.On.b, 1f);
+                default: return new Color(th.Panel.r, th.Panel.g, th.Panel.b, 1f);
+            }
+        }
+
+        private Color GlassFaceColor(Color c)
+        {
+            if (ShaderIndex == 1) { c.a = 1f; return c; }
+            float opacity = _glassOpacity != null ? Mathf.Clamp01(_glassOpacity.Value) : 0.90f;
+            c.a = Mathf.Clamp01(c.a * opacity);
+            return c;
+        }
+
+        private static bool StereoOn
+        {
+            get
+            {
+                return UnityEngine.XR.XRSettings.isDeviceActive &&
+                       UnityEngine.XR.XRSettings.stereoRenderingMode != UnityEngine.XR.XRSettings.StereoRenderingMode.MultiPass;
+            }
+        }
+
+        private static void SyncStereo(Material m)
+        {
+            if (m == null) return;
+            if (StereoOn) m.EnableKeyword("NONSENSE_XR"); else m.DisableKeyword("NONSENSE_XR");
+        }
+
+        private void UpdateGlass()
+        {
+            if (!_built || !GlassPanels) return;
+            GlassBackdrop.Request();
+            foreach (Material m in _glassMats.Values) SyncStereo(m);
+        }
+
+        private Material GlassMaterial(float w, float h, int radius, bool panel)
+        {
+            int style = ShaderIndex;
+            if (style <= 0) return null;
+            Shader shader = PostShaders.Find(ShaderKeys[style]);
+            if (shader == null) return null;
+            Theme th = Th;
+            float opacity = _glassOpacity != null ? Mathf.Clamp01(_glassOpacity.Value) : 0.90f;
+            float amount = _glassTintAmount != null ? Mathf.Clamp01(_glassTintAmount.Value) : 0.62f;
+            float clarity = _glassClarity != null ? Mathf.Clamp(_glassClarity.Value, 0.5f, 2f) : 1f;
+            float grain = _glassGrain != null ? Mathf.Max(0f, _glassGrain.Value) : 0.015f;
+            float glow = _glassGlow != null ? Mathf.Max(0f, _glassGlow.Value) : 1f;
+            bool sheen = _glassSheen != null && _glassSheen.Value;
+            int tintIdx = _glassTint != null ? _glassTint.Value : 2;
+            int themeIdx = _theme != null ? _theme.Value : 0;
+            int overlay = _screen ? 1 : 0;
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            string key = style + "|" + Mathf.RoundToInt(w * 10f) + "|" + Mathf.RoundToInt(h * 10f) + "|" + radius + "|" + (panel ? 1 : 0)
+                + "|" + tintIdx + "|" + themeIdx + "|" + overlay + "|" + opacity.ToString("0.###", ci) + "|" + amount.ToString("0.###", ci)
+                + "|" + clarity.ToString("0.###", ci) + "|" + grain.ToString("0.####", ci) + "|" + glow.ToString("0.###", ci) + "|" + (sheen ? 1 : 0);
+            Material m;
+            if (_glassMats.TryGetValue(key, out m) && m != null) { _glassUsed.Add(key); return m; }
+            m = new Material(shader) { hideFlags = HideFlags.HideAndDontSave, name = "SynapseGlass" };
+            m.SetColor("_GlassTint", GlassTintColor(th));
+            m.SetFloat("_TintAmount", amount);
+            m.SetFloat("_Brightness", clarity);
+            m.SetFloat("_Grain", grain);
+            m.SetFloat("_Overlay", overlay);
+            if (style == 1)
+            {
+                m.SetFloat("_AlphaScale", opacity);
+            }
+            else
+            {
+                m.SetVector("_Size", new Vector4(w, h, radius, 0f));
+                m.SetVector("_Style", new Vector4(style == 3 && panel ? 2f : 1f, 1f, 1f, 0f));
+                m.SetFloat("_Glow", glow);
+                m.SetFloat("_Sheen", sheen ? 1f : 0f);
+            }
+            SyncStereo(m);
+            _glassMats[key] = m;
+            _glassUsed.Add(key);
+            return m;
+        }
+
+        /// <summary>A rounded surface: glass when a glass shader is picked, otherwise the flat theme sprite.</summary>
+        private Image Surface(string name, float x, float y, float w, float h, int radius, Color face, bool allowGlass, bool panel = false)
+        {
+            bool glass = allowGlass && (panel ? GlassPanels : GlassRows);
+            Material mat = glass ? GlassMaterial(w, h, radius, panel) : null;
+            if (mat == null)
+                return NonsenseUI.Image(NonsenseUI.TopLeft(name, _parent, x, y, w, h), NonsenseSprites.Rounded(radius), face);
+            Color col = GlassFaceColor(face);
+            Image img = ShaderIndex == 1
+                ? NonsenseUI.Image(NonsenseUI.TopLeft(name, _parent, x, y, w, h), NonsenseSprites.Rounded(radius), col)
+                : NonsenseUI.Image(NonsenseUI.TopLeft(name, _parent, x, y, w, h), NonsenseSprites.White(), col, Image.Type.Simple);
+            img.material = mat;
+            return img;
+        }
+
+        private void GlassGc()
+        {
+            if (_glassMats.Count == 0) return;
+            List<string> dead = null;
+            foreach (KeyValuePair<string, Material> kv in _glassMats)
+            {
+                if (_glassUsed.Contains(kv.Key)) continue;
+                if (dead == null) dead = new List<string>();
+                dead.Add(kv.Key);
+            }
+            if (dead == null) return;
+            for (int i = 0; i < dead.Count; i++)
+            {
+                Material m;
+                if (_glassMats.TryGetValue(dead[i], out m) && m != null) Destroy(m);
+                _glassMats.Remove(dead[i]);
+            }
         }
 
         private int PageCount { get { return Mathf.Max(1, (_rows.Count + RowsPerPage - 1) / RowsPerPage); } }
@@ -720,7 +1107,17 @@ namespace NonsenseMenu.Menu.Skins
               .Append('|').Append(_edit != null ? _edit.Title + "=" + _edit.Text + (_edit.Shift ? "^" : "") : "")
               .Append('|').Append(_theme != null ? _theme.Value : 0).Append('|').Append(_stars != null && _stars.Value)
               .Append('|').Append(_config != null ? _config.FavoriteMods.Value : "")
-              .Append('|').Append(InRoom);
+              .Append('|').Append(InRoom)
+              .Append('|').Append(ShaderIndex).Append('|').Append(_glassTint != null ? _glassTint.Value : 2)
+              .Append('|').Append(_glassTintAmount != null ? _glassTintAmount.Value : 0.62f)
+              .Append('|').Append(_glassOpacity != null ? _glassOpacity.Value : 0.9f)
+              .Append('|').Append(_glassClarity != null ? _glassClarity.Value : 1f)
+              .Append('|').Append(_glassGrain != null ? _glassGrain.Value : 0.015f)
+              .Append('|').Append(_glassGlow != null ? _glassGlow.Value : 1f)
+              .Append('|').Append(PanelRadius).Append('|').Append(_rowGlass != null && _rowGlass.Value)
+              .Append('|').Append(_glassSheen != null && _glassSheen.Value)
+              .Append('|').Append(MotionIndex).Append('|').Append(_animate != null && _animate.Value)
+              .Append('|').Append(_screen ? 1 : 0).Append('|').Append(GlassBackdrop.Live ? 1 : 0);
             foreach (Row r in _rows) sb.Append('|').Append(r.Label).Append(r.Value).Append(r.On ? '1' : '0');
             string sig = sb.ToString();
             if (!_dirty && sig == _signature) return;
@@ -728,44 +1125,88 @@ namespace NonsenseMenu.Menu.Skins
             _dirty = false;
             _lastBuild = Time.unscaledTime;
             Build();
+            GlassGc();
         }
 
         private void Build()
         {
+            string hoverName = _hover != null ? _hover.Name : null;
+            string oldNav = _builtNavKey;
             for (int i = _root.childCount - 1; i >= 0; i--) Destroy(_root.GetChild(i).gameObject);
             _hits.Clear();
+            _glassUsed.Clear();
             _hover = null;
             _sticky.Has = false;
             Theme th = Th;
 
-            // The panel: a lighter rim around the fill.
-            NonsenseUI.Image(NonsenseUI.TopLeft("Rim", _root, 0f, 0f, W, H), NonsenseSprites.Rounded(40), th.Rim);
-            NonsenseUI.Image(NonsenseUI.TopLeft("Fill", _root, 6f, 6f, W - 12f, H - 12f), NonsenseSprites.Rounded(34), th.Panel);
+            // The panel: a lighter rim around the fill (glass when a shader is picked).
+            int panelR = PanelRadius;
+            NonsenseUI.Image(NonsenseUI.TopLeft("Rim", _root, 0f, 0f, W, H), NonsenseSprites.Rounded(panelR + 6), th.Rim);
+            _parent = _root;
+            Surface("Fill", 6f, 6f, W - 12f, H - 12f, panelR, th.Panel, true, true);
 
-            if (_edit != null) { BuildKeyboard(th); return; }
+            // Rows, pager, footer and the keyboard live in one group so a page
+            // change can slide and fade them in together.
+            _content = NonsenseUI.TopLeft("Content", _root, 0f, 0f, W, H);
+            _contentGroup = _content.gameObject.AddComponent<CanvasGroup>();
+            _contentGroup.blocksRaycasts = false;
+            _contentGroup.interactable = false;
 
-            // Top: Disconnect | Return | search.
-            float sw = 76f, bw = (W - 2f * M - sw - 20f) * 0.5f;
-            Button("Dc", M, TopY, bw, TopH, "Disconnect", InRoom ? (Action)Disconnect : null, th.Btn, th.BtnHi, 25f, !InRoom);
-            Button("Ret", M + bw + 10f, TopY, bw, TopH, "Return", AtHome && !_screen ? null : (Action)Back, th.Btn, th.BtnHi, 27f, AtHome && !_screen);
-            Image sb = Button("Find", W - M - sw, TopY, sw, TopH, "", StartSearch, th.Btn, th.BtnHi, 25f, false);
-            if (sb != null) Icon("FindI", SynapseArt.Search(), W - M - sw + (sw - 34f) * 0.5f, TopY + (TopH - Shade - 34f) * 0.5f, 34f, th.Text);
+            if (_edit != null)
+            {
+                _parent = _content;
+                BuildKeyboard(th);
+            }
+            else
+            {
+                // Top: Disconnect | Return | search (static while the rows animate).
+                _parent = _root;
+                float sw = 76f, bw = (W - 2f * M - sw - 20f) * 0.5f;
+                Button("Dc", M, TopY, bw, TopH, "Disconnect", InRoom ? (Action)Disconnect : null, th.Btn, th.BtnHi, 25f, !InRoom);
+                Button("Ret", M + bw + 10f, TopY, bw, TopH, "Return", AtHome && !_screen ? null : (Action)Back, th.Btn, th.BtnHi, 27f, AtHome && !_screen);
+                Image sb = Button("Find", W - M - sw, TopY, sw, TopH, "", StartSearch, th.Btn, th.BtnHi, 25f, false);
+                if (sb != null) Icon("FindI", SynapseArt.Search(), W - M - sw + (sw - 34f) * 0.5f, TopY + (TopH - Shade - 34f) * 0.5f, 34f, th.Text);
 
-            // Rows of this page.
-            int start = _page * RowsPerPage;
-            int end = Mathf.Min(_rows.Count, start + RowsPerPage);
-            if (_rows.Count == 0) Lbl("Empty", "Nothing here yet.", 26f, th.Dim, M, RowsY, W - 2f * M, RowH, TextAlignmentOptions.Center);
-            for (int i = start; i < end; i++) BuildRow(th, _rows[i], i, RowsY + (i - start) * RowStep);
+                _parent = _content;
+                // Rows of this page.
+                int start = _page * RowsPerPage;
+                int end = Mathf.Min(_rows.Count, start + RowsPerPage);
+                if (_rows.Count == 0) Lbl("Empty", "Nothing here yet.", 26f, th.Dim, M, RowsY, W - 2f * M, RowH, TextAlignmentOptions.Center);
+                for (int i = start; i < end; i++) BuildRow(th, _rows[i], i, RowsY + (i - start) * RowStep);
 
-            // Bottom: big < and > page buttons.
-            float half = (W - 2f * M - 10f) * 0.5f;
-            bool pages = PageCount > 1;
-            Button("Prev", M, BottomY, half, BottomH, "<", pages ? (Action)(() => TurnPage(-1)) : null, th.Btn, th.BtnHi, 34f, !pages);
-            Button("Next", M + half + 10f, BottomY, half, BottomH, ">", pages ? (Action)(() => TurnPage(1)) : null, th.Btn, th.BtnHi, 34f, !pages);
+                // Bottom: big < and > page buttons.
+                float half = (W - 2f * M - 10f) * 0.5f;
+                bool pages = PageCount > 1;
+                Button("Prev", M, BottomY, half, BottomH, "<", pages ? (Action)(() => TurnPage(-1)) : null, th.Btn, th.BtnHi, 34f, !pages);
+                Button("Next", M + half + 10f, BottomY, half, BottomH, ">", pages ? (Action)(() => TurnPage(1)) : null, th.Btn, th.BtnHi, 34f, !pages);
 
-            // Footer: where you are, and the page number in the corner.
-            Lbl("Where", Where(), 19f, th.Dim, M + 10f, FootY, W - 2f * M - 110f, FootH, TextAlignmentOptions.MidlineLeft);
-            Lbl("Page", (_page + 1) + "/" + PageCount, 19f, th.Dim, W - M - 100f, FootY, 90f, FootH, TextAlignmentOptions.MidlineRight);
+                // Footer: where you are, and the page number in the corner.
+                Lbl("Where", Where(), 19f, th.Dim, M + 10f, FootY, W - 2f * M - 110f, FootH, TextAlignmentOptions.MidlineLeft);
+                Lbl("Page", (_page + 1) + "/" + PageCount, 19f, th.Dim, W - M - 100f, FootY, 90f, FootH, TextAlignmentOptions.MidlineRight);
+            }
+            _parent = _root;
+
+            // A new page/tab/group/keyboard slides in; value or toggle rebuilds don't.
+            string navKey = _tab + "|" + _groupName + "|" + _page + "|" + _favorites + "|" + _searching + "|" + (_edit != null ? _edit.Title : "");
+            if (navKey != oldNav)
+            {
+                _builtNavKey = navKey;
+                _pageAnimAt = Time.unscaledTime;
+            }
+            else _builtNavKey = navKey;
+
+            // Keep hover and the press pulse on the same control across a rebuild.
+            if (navKey == oldNav && hoverName != null)
+            {
+                for (int i = 0; i < _hits.Count; i++)
+                    if (_hits[i].Name == hoverName) { _hover = _hits[i]; _hover.HoverT = 1f; break; }
+            }
+            if (_pulseName != null && Time.unscaledTime - _pulseAt < 0.25f)
+            {
+                for (int i = 0; i < _hits.Count; i++)
+                    if (_hits[i].Name == _pulseName) { _hits[i].PulseAt = _pulseAt; break; }
+            }
+            _pulseName = null;
         }
 
         private void BuildRow(Theme th, Row r, int i, float y)
@@ -824,12 +1265,13 @@ namespace NonsenseMenu.Menu.Skins
                 bool pinned = Favorites.Contains(mod);
                 // A clear hit square around the star (on top of the row).
                 float hs = 60f, hx = x + w - hs - 4f, hy = y + (RowH - Shade - hs) * 0.5f;
-                RectTransform hr = NonsenseUI.TopLeft(n + "S", _root, hx, hy, hs, hs);
+                RectTransform hr = NonsenseUI.TopLeft(n + "S", _parent, hx, hy, hs, hs);
                 Image hi = NonsenseUI.Image(hr, NonsenseSprites.Rounded(12), new Color(1f, 1f, 1f, 0f));
                 Icon(n + "SI", SynapseArt.Star(pinned), hx + (hs - 40f) * 0.5f, hy + (hs - 40f) * 0.5f, 40f, pinned ? new Color(1f, 0.86f, 0.35f, 1f) : th.Text);
                 _hits.Add(new Hit
                 {
-                    X = hx, Y = hy, Bw = hs, Bh = hs, Img = hi, Base = new Color(1f, 1f, 1f, 0f), Over = new Color(1f, 1f, 1f, 0.16f),
+                    Name = n + "S", X = hx, Y = hy, Bw = hs, Bh = hs, FaceW = hs, FaceH = hs, Img = hi, Rect = hr,
+                    Base = new Color(1f, 1f, 1f, 0f), Over = new Color(1f, 1f, 1f, 0.16f),
                     Click = () => { Favorites.Toggle(mod); _favKey = null; _dirty = true; }
                 });
             }
@@ -846,7 +1288,7 @@ namespace NonsenseMenu.Menu.Skins
             Button("Done", M + half + 10f, TopY, half, TopH, done, () => FinishKeys(true), th.On, th.OnHi, 27f, false);
 
             float x = M, w = W - 2f * M, y = RowsY;
-            NonsenseUI.Image(NonsenseUI.TopLeft("Field", _root, x, y, w, 80f), NonsenseSprites.Rounded(16), th.Lip);
+            Surface("Field", x, y, w, 80f, RowRadius, th.Lip, true);
             Lbl("FieldTitle", edit.Title, 17f, th.Dim, x + 18f, y + 6f, w - 36f, 22f, TextAlignmentOptions.TopLeft);
             Lbl("FieldT", edit.Shown(ColorUtility.ToHtmlStringRGB(th.OnHi)), 29f, edit.Empty ? th.Dim : th.Text, x + 18f, y + 24f, w - 36f, 52f, TextAlignmentOptions.MidlineLeft);
             y += 94f;
@@ -906,31 +1348,41 @@ namespace NonsenseMenu.Menu.Skins
         /// pressable (<paramref name="dim"/> greys the label). Returns the face.
         /// </summary>
         private Image Button(string name, float x, float y, float w, float h, string label, Action click, Color face, Color over,
-            float textSize, bool dim, bool flat = false, int radius = 16, float lip = Shade)
+            float textSize, bool dim, bool flat = false, int radius = -1, float lip = Shade)
         {
             Theme th = Th;
-            NonsenseUI.Image(NonsenseUI.TopLeft(name + "L", _root, x, y, w, h), NonsenseSprites.Rounded(radius), th.Lip);
+            if (radius < 0) radius = RowRadius;
+            NonsenseUI.Image(NonsenseUI.TopLeft(name + "L", _parent, x, y, w, h), NonsenseSprites.Rounded(radius), th.Lip);
             Color faceCol = flat ? Color.Lerp(face, th.Panel, 0.35f) : face;
-            Image img = NonsenseUI.Image(NonsenseUI.TopLeft(name, _root, x, y, w, h - lip), NonsenseSprites.Rounded(radius), faceCol);
+            bool glass = GlassRows;
+            Image img = Surface(name, x, y, w, h - lip, radius, faceCol, true);
             if (!string.IsNullOrEmpty(label))
             {
                 TextMeshProUGUI t = Lbl(name + "T", label, textSize, dim ? th.Dim : th.Text, x + 6f, y, w - 12f, h - lip, TextAlignmentOptions.Center);
                 if (dim) t.alpha = 0.6f;
             }
             if (click != null)
-                _hits.Add(new Hit { X = x, Y = y, Bw = w, Bh = h, Click = click, Img = img, Base = faceCol, Over = over });
+            {
+                Color baseCol = glass ? GlassFaceColor(faceCol) : faceCol;
+                Color overCol = glass ? GlassFaceColor(over) : over;
+                _hits.Add(new Hit
+                {
+                    Name = name, X = x, Y = y, Bw = w, Bh = h, FaceW = w, FaceH = h - lip,
+                    Click = click, Img = img, Rect = img.rectTransform, Base = baseCol, Over = overCol
+                });
+            }
             return img;
         }
 
         private void Icon(string name, Sprite sprite, float x, float y, float size, Color color)
         {
-            NonsenseUI.Image(NonsenseUI.TopLeft(name, _root, x, y, size, size), sprite, color, Image.Type.Simple);
+            NonsenseUI.Image(NonsenseUI.TopLeft(name, _parent, x, y, size, size), sprite, color, Image.Type.Simple);
         }
 
         private TextMeshProUGUI Lbl(string name, string text, float size, Color color, float x, float y, float w, float h,
             TextAlignmentOptions align = TextAlignmentOptions.Left, bool bold = false)
         {
-            TextMeshProUGUI label = NonsenseUI.Label(_root, name, text, size, color, x, y, w, h, align, bold);
+            TextMeshProUGUI label = NonsenseUI.Label(_parent, name, text, size, color, x, y, w, h, align, bold);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.richText = true;
@@ -960,14 +1412,12 @@ namespace NonsenseMenu.Menu.Skins
                 found = index >= 0 ? _hits[index] : null;
             }
             else _sticky.Has = false;
-            if (!ReferenceEquals(found, _hover))
-            {
-                if (_hover != null && _hover.Img != null) _hover.Img.color = _hover.Base;
-                _hover = found;
-                if (_hover != null && _hover.Img != null) _hover.Img.color = _hover.Over;
-            }
+            _hover = found;
             if (pressed && found != null && found.Click != null && SteadyAim.AllowPress(ref _lastPress))
             {
+                found.PulseAt = Time.unscaledTime;
+                _pulseName = found.Name;
+                _pulseAt = found.PulseAt;
                 MenuEvents.RaiseClicked();
                 try { found.Click(); } catch (Exception e) { Plugin.Log?.LogWarning("Synapse click: " + e.Message); }
                 _dirty = true;
@@ -1020,9 +1470,9 @@ namespace NonsenseMenu.Menu.Skins
             ControllerInputPoller poller = ControllerInputPoller.instance;
             float trigger = poller != null ? (otherLeft ? poller.leftControllerIndexFloat : poller.rightControllerIndexFloat) : 0f;
             bool bound = VrInput.Held(otherLeft ? VrButton.LeftTrigger : VrButton.RightTrigger);
-            Vector3 raw = other.position + other.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(other, otherLeft, PlayerScale, out Vector3 raw, out Vector3 pointerDirection);
             if (!_hasSmooth) _aim.Reset();
-            _aim.Update(raw, other.forward, bound ? 1f : trigger, 18f, false);
+            _aim.Update(raw, pointerDirection, bound ? 1f : trigger, 18f, false);
             _hasSmooth = true;
             Vector3 origin = _aim.Origin, direction = _aim.Direction;
             bool click = bound || trigger > (_down ? 0.35f : 0.6f);
@@ -1111,18 +1561,46 @@ namespace NonsenseMenu.Menu.Skins
 
         private void UpdateCursor(bool show, Vector2 local, bool hot, bool pressed)
         {
-            if (_cursorRect == null) return;
             if (!show)
             {
-                if (_cursorRect.gameObject.activeSelf) _cursorRect.gameObject.SetActive(false);
+                FixedPointer.Hide(this);
+                _cursorInit = false;
+                _cursorHot = 0f;
+                _cursorPress = 0f;
+                if (_cursorRect != null && _cursorRect.gameObject.activeSelf) _cursorRect.gameObject.SetActive(false);
                 return;
             }
+            bool motion = MotionIndex != 4;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            if (!_cursorInit)
+            {
+                _cursorLocal = local;
+                _cursorHot = hot ? 1f : 0f;
+                _cursorPress = pressed ? 1f : 0f;
+                _cursorInit = true;
+            }
+            else if (motion)
+            {
+                _cursorLocal = Vector2.Lerp(_cursorLocal, local, 1f - Mathf.Exp(-34f * dt));
+                _cursorHot = Mathf.Lerp(_cursorHot, hot ? 1f : 0f, 1f - Mathf.Exp(-18f * dt));
+                _cursorPress = Mathf.Lerp(_cursorPress, pressed ? 1f : 0f, 1f - Mathf.Exp(-24f * dt));
+            }
+            else
+            {
+                _cursorLocal = local;
+                _cursorHot = hot ? 1f : 0f;
+                _cursorPress = pressed ? 1f : 0f;
+            }
+            if (_panel != null)
+                FixedPointer.Show(this, _panel.TransformPoint(new Vector3(_cursorLocal.x, _cursorLocal.y, 0f)),
+                    true, hot, pressed, Th.OnHi);
+            if (_cursorRect == null) return;
             if (!_cursorRect.gameObject.activeSelf) _cursorRect.gameObject.SetActive(true);
-            float d = 20f * (pressed ? 0.8f : hot ? 1.3f : 1f);
-            float tx = local.x + W * 0.5f, ty = H * 0.5f - local.y;
+            float d = 20f * Mathf.Lerp(1f, 1.3f, _cursorHot) * Mathf.Lerp(1f, 0.8f, _cursorPress);
+            float tx = _cursorLocal.x + W * 0.5f, ty = H * 0.5f - _cursorLocal.y;
             _cursorRect.anchoredPosition = new Vector2(tx - d * 0.5f, -(ty - d * 0.5f));
             _cursorRect.sizeDelta = new Vector2(d, d);
-            _cursorRing.color = hot ? Th.On : new Color(0f, 0f, 0f, 0.5f);
+            _cursorRing.color = Color.Lerp(new Color(0f, 0f, 0f, 0.5f), Th.On, _cursorHot);
             _cursorRect.SetAsLastSibling();
         }
 
@@ -1133,6 +1611,7 @@ namespace NonsenseMenu.Menu.Skins
         {
             if (_canvas == null) return;
             _screen = screen;
+            _dirty = true;
             if (screen)
             {
                 _canvas.renderMode = RenderMode.ScreenSpaceOverlay;

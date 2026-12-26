@@ -321,6 +321,8 @@ namespace NonsenseMenu.Menu.Skins
                 case 1: return c.HandheldAttach.Value != 1;
                 case 2: return c.ImGuiDisplay.Value >= 3;
                 case 12: return OnyxMenu.OnHand;
+                case 13: return XerxMenu.OnHand;
+                case 14: return MinecraftMenu.OnHand;
                 default: PanelSkin p = PanelSkin.For(style); return p != null && p.HeldInHand;
             }
         }
@@ -334,6 +336,8 @@ namespace NonsenseMenu.Menu.Skins
                 case 1: c.HandheldAttach.Value = hand ? 0 : 1; break;
                 case 2: c.ImGuiDisplay.Value = hand ? 4 : 0; break;
                 case 12: OnyxMenu.OnHand = hand; break;
+                case 13: XerxMenu.OnHand = hand; break;
+                case 14: MinecraftMenu.OnHand = hand; break;
                 default: PanelSkin p = PanelSkin.For(style); if (p != null) p.HeldInHand = hand; break;
             }
         }

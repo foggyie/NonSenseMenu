@@ -487,7 +487,7 @@ namespace NonsenseMenu.ImGuiMenu
             // Flat sections instead of fly-out submenus: no arrows inside arrows.
             ImGui.TextDisabled("MENU STYLE");
             {
-                string[] styles = { "Nonsense Window (macOS)", "Glass Handheld", "Dear ImGui", "Wave", "Fateful", "Flow", "Sketch", "Click GUI", "Aura", "Orbit", "Template", "Synapse", "Onyx" };
+                string[] styles = { "Nonsense Window (macOS)", "Glass Handheld", "Dear ImGui", "Wave", "Fateful", "Flow", "Sketch", "Click GUI", "Aura", "Orbit", "Template", "Synapse", "Onyx", "Xerx", "Minecraft" };
                 int current = _config != null ? _config.MenuStyle.Value : 2;
                 for (int i = 0; i < styles.Length; i++)
                 {

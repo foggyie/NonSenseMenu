@@ -1020,7 +1020,18 @@ namespace NonsenseMenu.Menu.Skins
             _nextColorSend = Time.unscaledTime + 0.2f;
             _colorDirty = false;
             Color c = _pendingColor;
-            try { if (GorillaComputer.instance != null) GorillaComputer.instance.UpdateColor(c.r, c.g, c.b); }
+            try
+            {
+                if (GorillaComputer.instance != null) GorillaComputer.instance.UpdateColor(c.r, c.g, c.b);
+                GorillaTagger tagger = GorillaTagger.Instance;
+                if (tagger != null)
+                {
+                    tagger.UpdateColor(c.r, c.g, c.b);
+                    NetworkView rig = tagger.myVRRig;
+                    if (rig != null && NetworkSystem.Instance != null && NetworkSystem.Instance.InRoom)
+                        rig.SendRPC("RPC_InitializeNoobMaterial", Photon.Pun.RpcTarget.All, c.r, c.g, c.b);
+                }
+            }
             catch (Exception e) { Plugin.Log?.LogWarning("Onyx colour: " + e.Message); }
         }
     }

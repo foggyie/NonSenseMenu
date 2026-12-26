@@ -720,13 +720,13 @@ namespace NonsenseMenu.Menu.Skins
             Transform other = left ? GorillaTagger.Instance.rightHandTransform : GorillaTagger.Instance.leftHandTransform;
             if (hand == null) return;
 
-            Vector3 raw = hand.position + hand.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(hand, left, PlayerScale, out Vector3 raw, out Vector3 pointerDirection);
             ControllerInputPoller poller = ControllerInputPoller.instance;
             float trigger = poller != null ? (left ? poller.leftControllerIndexFloat : poller.rightControllerIndexFloat) : 0f;
             bool bound = VrInput.Held(left ? VrButton.LeftTrigger : VrButton.RightTrigger);
             // Steady Aim: shake filter + the aim holds still while the trigger is pulled.
             if (!_hasSmooth) _aim.Reset();
-            _aim.Update(raw, hand.forward, bound ? 1f : trigger, 18f, _grabbing || _resizing || _scrubHit != null);
+            _aim.Update(raw, pointerDirection, bound ? 1f : trigger, 18f, _grabbing || _resizing || _scrubHit != null);
             _origin = _aim.Origin;
             _direction = _aim.Direction;
             _hasSmooth = true;
@@ -1109,6 +1109,10 @@ namespace NonsenseMenu.Menu.Skins
 
         private void UpdateCursor(bool show, Vector2 local, bool hot, bool pressed)
         {
+            if (show && _panel != null)
+                FixedPointer.Show(this, _panel.TransformPoint(new Vector3(local.x, local.y, 0f)), true, hot, pressed, Accent);
+            else
+                FixedPointer.Hide(this);
             if (_cursorRect == null) return;
             if (!show)
             {
@@ -2000,7 +2004,18 @@ namespace NonsenseMenu.Menu.Skins
             _nextColorSend = Time.unscaledTime + 0.2f;
             _colorDirty = false;
             Color c = _pendingColor;
-            try { if (GorillaNetworking.GorillaComputer.instance != null) GorillaNetworking.GorillaComputer.instance.UpdateColor(c.r, c.g, c.b); }
+            try
+            {
+                if (GorillaNetworking.GorillaComputer.instance != null) GorillaNetworking.GorillaComputer.instance.UpdateColor(c.r, c.g, c.b);
+                GorillaTagger tagger = GorillaTagger.Instance;
+                if (tagger != null)
+                {
+                    tagger.UpdateColor(c.r, c.g, c.b);
+                    NetworkView rig = tagger.myVRRig;
+                    if (rig != null && NetworkSystem.Instance != null && NetworkSystem.Instance.InRoom)
+                        rig.SendRPC("RPC_InitializeNoobMaterial", Photon.Pun.RpcTarget.All, c.r, c.g, c.b);
+                }
+            }
             catch (Exception e) { Plugin.Log?.LogWarning("Flow colour: " + e.Message); }
         }
 

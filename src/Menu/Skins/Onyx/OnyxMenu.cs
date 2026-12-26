@@ -482,9 +482,9 @@ namespace NonsenseMenu.Menu.Skins
             // Touch: the tip of your finger presses what it touches.
             if (Interact == 2 && PokeFrame(hand)) return;
 
-            Vector3 raw = hand.position + hand.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(hand, left, PlayerScale, out Vector3 raw, out Vector3 pointerDirection);
             if (!_hasSmooth) _aim.Reset();
-            _aim.Update(raw, hand.forward, bound ? 1f : trigger, 18f, _dragHit != null || _scrollDrag || _grabbing);
+            _aim.Update(raw, pointerDirection, bound ? 1f : trigger, 18f, _dragHit != null || _scrollDrag || _grabbing);
             _hasSmooth = true;
             Vector3 origin = _aim.Origin, dir = _aim.Direction;
             bool click = bound || trigger > (_down ? 0.35f : 0.6f);
@@ -531,8 +531,10 @@ namespace NonsenseMenu.Menu.Skins
             if (onPanel && Mathf.Abs(stick.y) > 0.25f) ScrollBy(-stick.y * 900f * Time.unscaledDeltaTime);
 
             if (PointerFrame(onPanel && !_grabbing, local, pressed, click)) Buzz(0.3f);
+            Vector3 pointerTarget = onPanel && !_grabbing ? hitWorld : origin + dir * (0.6f * PlayerScale);
+            FixedPointer.Show(this, pointerTarget, onPanel && !_grabbing, _hover != null, click, Accent);
             bool line = Interact == 0;
-            if (line) DrawLaser(origin, onPanel ? hitWorld : origin + dir * (0.6f * PlayerScale), onPanel, click);
+            if (line) DrawLaser(origin, pointerTarget, onPanel, click);
             else HideLaserOnly();
             UpdateCursor(onPanel, local, _hover != null, click);
         }
@@ -555,6 +557,8 @@ namespace NonsenseMenu.Menu.Skins
             var local = new Vector2(l.x, l.y);
             _lastActive = Time.unscaledTime;
             if (PointerFrame(true, local, pressed, touching)) Buzz(0.35f);
+            if (_panel != null)
+                FixedPointer.Show(this, _panel.TransformPoint(new Vector3(l.x, l.y, 0f)), true, _hover != null, touching, Accent);
             HideLaserOnly();
             UpdateCursor(true, local, _hover != null, touching);
             return true;
@@ -709,6 +713,7 @@ namespace NonsenseMenu.Menu.Skins
         private void HideLaser()
         {
             HideLaserOnly();
+            FixedPointer.Hide(this);
             UpdateCursor(false, Vector2.zero, false, false);
         }
 

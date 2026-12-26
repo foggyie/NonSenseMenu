@@ -98,6 +98,31 @@ namespace NonsenseMenu.Mods.Player
             get { return Enabled ? (LoggedIn ? "signed in" : "signed out") : "disabled"; }
         }
 
+        /// <summary>Safe sign-in diagnostics; never returns the session token.</summary>
+        internal static string SignInDiagnostics
+        {
+            get
+            {
+                try
+                {
+                    if (!MothershipClientApiUnity.IsEnabled())
+                        return "SDK disabled in this build.";
+                    if (!MothershipClientContext.IsClientLoggedIn())
+                        return "SDK enabled; not signed in. Wait for the game's PlayFab login, then refresh.";
+
+                    bool hasId = !string.IsNullOrWhiteSpace(MothershipClientContext.MothershipId);
+                    bool hasEndpoint = !string.IsNullOrWhiteSpace(MothershipClientApiUnity.MothershipBaseUrl);
+                    if (!hasId) return "SDK reports signed in, but the account ID is empty.";
+                    if (!hasEndpoint) return "Account ID is present, but the SDK endpoint is empty.";
+                    return "Ready: signed in, account ID and endpoint present. Credentials are not displayed.";
+                }
+                catch (Exception exception)
+                {
+                    return "SDK status check failed: " + exception.GetType().Name;
+                }
+            }
+        }
+
         internal static string BuildLine
         {
             get
@@ -116,7 +141,7 @@ namespace NonsenseMenu.Mods.Player
         {
             get
             {
-                try { return Field(MothershipClientApiUnity.SessionId); }
+                try { return string.IsNullOrEmpty(MothershipClientApiUnity.SessionId) ? "not present" : "present (hidden)"; }
                 catch { return "unavailable"; }
             }
         }
@@ -490,9 +515,11 @@ namespace NonsenseMenu.Mods.Player
             SetStatus("Fetching progression...");
             try
             {
-                if (!MothershipClientApiUnity.GetPlayerProgressionData(OnTracks, Fail("progression")))
-                    SetStatus("Progression request was rejected.");
-                MothershipClientApiUnity.GetPlayerProgressionTreesData(OnTrees, Fail("progression trees"));
+                bool tracksAccepted = MothershipClientApiUnity.GetPlayerProgressionData(OnTracks, Fail("progression"));
+                bool treesAccepted = MothershipClientApiUnity.GetPlayerProgressionTreesData(OnTrees, Fail("progression trees"));
+                if (!tracksAccepted || !treesAccepted)
+                    SetStatus("Progression request rejected: " +
+                        (!tracksAccepted && !treesAccepted ? "tracks and trees" : !tracksAccepted ? "tracks" : "trees") + ".");
             }
             catch (Exception exception)
             {

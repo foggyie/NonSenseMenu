@@ -9,7 +9,7 @@ namespace NonsenseMenu.Menu
         internal static readonly string[] Names =
         {
             "macOS Window", "Glass Handheld", "Dear ImGui", "Wave", "Fateful", "Flow",
-            "Sketch", "Click GUI", "Aura", "Orbit", "Template", "Synapse", "Onyx"
+            "Sketch", "Click GUI", "Aura", "Orbit", "Template", "Synapse", "Onyx", "Xerx", "Minecraft"
         };
 
         internal static readonly string[] Blurbs =
@@ -26,7 +26,9 @@ namespace NonsenseMenu.Menu
             "Cards that curve around you",
             "Classic hand-held menu with page arrows",
             "Hold it in your hand, touch to press",
-            "Clean client window with cards and configs"
+            "Clean client window with cards and configs",
+            "Clean hand menu with tabs, rail shortcuts and sheets",
+            "Purple pixel menu straight out of Minecraft"
         };
 
         internal static string Name(int style)
