@@ -63,6 +63,13 @@ namespace NonsenseMenu.Mods.Visual.World
         public Color VignetteColor = Color.black;
         public float FilmGrain = 0f;
 
+        // ---- Night skies (stars, moon, aurora) ------------------------------
+        public bool NightSkyEnabled = false;
+        public float StarDensity = 0.75f;     // 0..1 how much of the sky is filled with stars
+        public float StarBrightness = 1.2f;   // 0..2
+        public float Aurora = 0.65f;          // 0..1 aurora ribbon brightness
+        public float Moon = 0.45f;            // 0..1 moon disc and halo
+
         // ---- Weather ------------------------------------------------------
         public bool WeatherEnabled = false;
         public int WeatherType = 0;           // see WorldWeather.Presets

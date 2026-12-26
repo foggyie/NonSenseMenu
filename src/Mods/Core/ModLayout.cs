@@ -61,7 +61,8 @@ namespace NonsenseMenu.Mods.Core
             Put("Visual", "Effects", null,
                 "StarfieldMod", "TapRipplesMod", "CyberAuraRingsMod", "NeonHandTrailsMod",
                 "VoiceAudioVisualizerMod", "LyricsPlusMod");
-            Put("Visual", "Map Look", null, "HideVimMod", "RemoveGumdropsMod", "CustomBoardMod", "TextureRandomizerMod");
+            Put("Visual", "Map Look", null, "HideVimMod", "RemoveGumdropsMod", "CustomBoardMod", "TextureRandomizerMod",
+                "OgMonkeFurMod", "OgTexturesMod");
             Put("Visual", "Interface", null, "GlassUiMod");
 
             // ---- World (its own main tab) ---------------------------------
@@ -97,12 +98,19 @@ namespace NonsenseMenu.Mods.Core
             Put("Player", "You", null, "CosmeticSpoofMod", "GhostMod", "InvisibleMod", "NameChangerMod", "StatSpooferMod", "CustomPropertyMod");
             Put("Player", "Teleport", null,
                 "TeleportToPositionMod", "SavedSpotsMod", "TeleportToNearestMod", "TeleportToRandomMod", "TeleportCycleMod", "FollowPlayerMod");
-            Put("Player", "Tag", null, "TagAllMod");
+            // All tag controls together under one "Tag" sub-tab: the tag guns,
+            // the tag-all tools, the host's tag controls and tag protection
+            // (they used to be scattered across Guns, Safety, Built-in and Master).
+            Put("Player", "Tag", "Tag guns", "TagGunMod", "MasterTagTargetGunMod");
+            Put("Player", "Tag", "Tag all & reach", "TagAllMod", "TagReachMod");
+            Put("Player", "Tag", "Master tag controls",
+                "MasterTagAllMod", "MasterUntagAllMod", "MasterSwitchModeMod", "MasterRestartRoundMod", "MasterTagCooldownMod");
+            Put("Player", "Tag", "Protection", "TagGuardMod");
             Put("Player", "Rig", null, "SmoothRigMod", "SnappyRigMod");
             Put("Player", "Room", null, "CreateRoomMod", "JoinRoomByCodeMod", "RoomSizeMod");
             Put("Player", "Voice", null, "MuteHandTapsMod", "TextToSpeechMod", "TextToSpeechStopMod");
             // Every safety switch in one place (they used to be split across Player and Game).
-            Put("Player", "Safety", null, "AntiCrashMod", "AntiVoiceCrashMod", "TagGuardMod",
+            Put("Player", "Safety", null, "AntiCrashMod", "AntiVoiceCrashMod",
                 "LocalRigGuardMod", "SafeQuitBoxMod", "CatchAssistMod");
 
             // ---- Overlays -----------------------------------------------------
@@ -111,7 +119,7 @@ namespace NonsenseMenu.Mods.Core
                 "DistanceWalkedOverlay", "JumpCounterOverlay", "AirTimeOverlay", "GForceOverlay", "GroundedOverlay",
                 "WaterStateOverlay", "CoordinatesOverlay", "Compass");
             Put("Overlays", "Players", null,
-                "NameTags", "PlayerHud", "NearbyPlayersOverlay", "ProximityRadarMod", "VoiceIndicator",
+                "NameTags", "PlayerHud", "PlayerFpsChecker", "NearbyPlayersOverlay", "ProximityRadarMod", "VoiceIndicator",
                 "TargetOverlay", "RigStateOverlay", "PlatformsOverlay");
             Put("Overlays", "Room & Time", null,
                 "NowPlayingOverlay",
@@ -121,7 +129,7 @@ namespace NonsenseMenu.Mods.Core
             Put("Overlays", "Input", null, "InputMonitorOverlay", "InputVisualizerMod", "KeybindOverlay", "ActiveModsOverlay");
             Put("Overlays", "Wrist & Pop-ups", null, "WristMenuMod", "GameAlertsMod");
             Put("Overlays", "Layout", null, "HudEditorMod");
-            Put("Overlays", "Screen", null, "Crosshair", "ScreenTint", "FrostedGlassHudMod", "ExampleCustomHudMod");
+            Put("Overlays", "Screen", null, "Crosshair", "ScreenTint", "FrostedGlassHudMod", "ExampleCustomHudMod", "TerminalConsoleMod");
 
             // ---- Tools --------------------------------------------------------
             Put("Tools", "Build", null, "Construction", "BundleSpawnerMod");
@@ -137,9 +145,9 @@ namespace NonsenseMenu.Mods.Core
                 "NativeSizeLockMod", "SizeChangerMaxMod", "SizeChangerMinMod", "ForcePlayerSizeMod", "SizeChangerInfoOverlay",
                 "SizeChangerTeleportMod", "SizeChangerListMod");
             Put("Game", "Gadgets", null, "ItemSpawnerMod", "InstantPlatformGadgetMod", "NetworkTriggersMod");
-            Put("Game", "Built-in", null, "FreezeMovementMod", "SwimAnywhereMod", "TagReachMod", "SitOutMod", "SkipCutscenesMod");
+            Put("Game", "Built-in", null, "FreezeMovementMod", "SwimAnywhereMod", "SitOutMod", "SkipCutscenesMod");
             Put("Game", "Shared Blocks", null, "SharedBlocksReturnMod");
-            Put("Game", "Master", null, "MasterHitTargetsMod", "MasterRoomAccessMod", "MasterTagAllMod", "MasterUntagAllMod", "MasterRestartRoundMod", "MasterSwitchModeMod", "MasterTagCooldownMod");
+            Put("Game", "Master", null, "MasterHitTargetsMod", "MasterRoomAccessMod");
 
             // ---- Performance (its own sub-tab of Client) ----------------------
             Put("Performance", "Graphics", null,
@@ -156,7 +164,7 @@ namespace NonsenseMenu.Mods.Core
             // ---- Guns (their own tab) ------------------------------------------
             // One list per job, so the Guns tab reads organized too.
             Put("Guns", "Gun Settings", null, "GunLibMod");
-            Put("Guns", "Player Guns", null, "TagGunMod", "TeleportGunEnhanced", "MasterTagTargetGunMod");
+            Put("Guns", "Player Guns", null, "TeleportGunEnhanced");
             Put("Guns", "World Guns", null, "ButtonClickerGunMod", "BlockGunMod");
 
             // ---- Experimental ---------------------------------------------------

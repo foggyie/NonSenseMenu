@@ -913,6 +913,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="src\Mods\Cosmetics\roles.json" LogicalName="NonsenseMenu.roles.json" />
+    <EmbeddedResource Include="assets\textures\ogmonkefur.pack" LogicalName="NonsenseMenu.ogmonkefur.pack" />
+    <EmbeddedResource Include="assets\textures\ogtextures.pack" LogicalName="NonsenseMenu.ogtextures.pack" />
   </ItemGroup>
 
   <!--

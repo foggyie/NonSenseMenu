@@ -22,10 +22,12 @@ namespace NonsenseMenu.Menu.Skins
     internal sealed class PageLine
     {
         public string Label;
+        public string Sub;        // row description when the page provides one
         public Func<string> Value;
         public LineKind Kind;
         public Func<bool> IsOn;   // live state for On/Off lines
         public Action Click;
+        public Action Settings;   // opens the module / mod settings page for this row
         public Action Dec;
         public Action Inc;
         public Func<Texture> Image;   // Image lines
@@ -82,7 +84,7 @@ namespace NonsenseMenu.Menu.Skins
     internal static class PageLines
     {
         // Pages that read better as one list (no sub-tabs), same as Dear ImGui.
-        private static readonly string[] NoSubTabs = { "Players", "Room", "Shop", "Cosmetics" };
+        private static readonly string[] NoSubTabs = { "Players", "Shop", "Cosmetics" };
 
         /// <summary>The merged page of main tab <paramref name="tab"/> (SimpleTabs order).</summary>
         internal static NonsensePage TabPage(List<NonsensePage> pages, int tab)
@@ -201,6 +203,17 @@ namespace NonsenseMenu.Menu.Skins
         private static void AddRow(NonsenseRow row, List<PageLine> into)
         {
             if (row == null) return;
+            int first = into.Count;
+            AddRowCore(row, into);
+            string sub = Clean(row.Subtitle);
+            for (int i = first; i < into.Count; i++)
+            {
+                if (into[i] != null && string.IsNullOrEmpty(into[i].Sub)) into[i].Sub = sub;
+            }
+        }
+
+        private static void AddRowCore(NonsenseRow row, List<PageLine> into)
+        {
             string title = Clean(row.Title);
             switch (row)
             {
@@ -230,7 +243,8 @@ namespace NonsenseMenu.Menu.Skins
                     {
                         Label = title, Kind = LineKind.Off,
                         IsOn = () => toggle.Get != null && toggle.Get(),
-                        Click = () => toggle.Set(!(toggle.Get != null && toggle.Get()))
+                        Click = () => toggle.Set(!(toggle.Get != null && toggle.Get())),
+                        Settings = toggle.OpenSettings
                     });
                     return;
 
@@ -241,7 +255,8 @@ namespace NonsenseMenu.Menu.Skins
                         {
                             Label = title, Kind = LineKind.Off,
                             IsOn = () => mod.GetEnabled != null && mod.GetEnabled(),
-                            Click = () => mod.SetEnabled?.Invoke(!(mod.GetEnabled != null && mod.GetEnabled()))
+                            Click = () => mod.SetEnabled?.Invoke(!(mod.GetEnabled != null && mod.GetEnabled())),
+                            Settings = mod.OpenSettings
                         });
                     }
                     else
@@ -250,7 +265,8 @@ namespace NonsenseMenu.Menu.Skins
                         {
                             Label = title, Kind = LineKind.Action,
                             Value = () => mod.GetActionLabel != null ? Clean(mod.GetActionLabel()) : "RUN",
-                            Click = mod.Activate
+                            Click = mod.Activate,
+                            Settings = mod.OpenSettings
                         });
                     }
                     return;

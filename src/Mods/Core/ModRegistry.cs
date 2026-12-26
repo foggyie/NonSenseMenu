@@ -58,6 +58,9 @@ namespace NonsenseMenu.Mods.Core
             "Performance", "Game", "Player"
         };
 
+        // All discovered mods minus Hidden ones (Player HUD merged into Name Tags).
+        private static readonly List<Mod> Visible = new List<Mod>();
+
         // Persistence for the generated per-mod rows.
         private static readonly Dictionary<Mod, ConfigEntry<string>> KeyEntries =
             new Dictionary<Mod, ConfigEntry<string>>();
@@ -147,6 +150,7 @@ namespace NonsenseMenu.Mods.Core
 
             for (int i = 0; i < All.Count; i++)
             {
+                if (!All[i].Hidden) Visible.Add(All[i]);
                 string category = CategoryOf(All[i]);
                 if (!CategoryList.Contains(category)) CategoryList.Add(category);
             }
@@ -237,6 +241,11 @@ namespace NonsenseMenu.Mods.Core
                         }
                     }
                 }
+
+                // Player HUD was merged into Name Tags: anyone who had the old
+                // card switched on gets the single see-through nametag instead.
+                MigrateHiddenEnabled(true);
+                MigrateMergedNametag();
             }
             finally
             {
@@ -280,6 +289,93 @@ namespace NonsenseMenu.Mods.Core
                 catch (Exception exception)
                 {
                     Plugin.Log?.LogWarning("Nonsense could not reload \"" + mod.Name + "\": " + exception.Message);
+                }
+            }
+            MigrateHiddenEnabled(false);
+        }
+
+        /// <summary>
+        /// One-time switch to the unified see-through HUD nametag: existing
+        /// profiles start on the merged card preset (still selectable back to
+        /// any old preset afterwards).
+        /// </summary>
+        private static void MigrateMergedNametag()
+        {
+            if (_config == null) return;
+            ConfigEntry<bool> done;
+            try
+            {
+                done = _config.File.Bind("Migrations", "MergedNametag", false,
+                    "One-time switch to the unified see-through HUD nametag look.");
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            if (done.Value) return;
+            done.Value = true;
+
+            Mod tags = null;
+            for (int i = 0; i < All.Count; i++)
+            {
+                if (All[i] is NonsenseMenu.Mods.Overlays.NameTags) { tags = All[i]; break; }
+            }
+            if (tags == null || tags.Settings == null) return;
+
+            for (int i = 0; i < tags.Settings.Count; i++)
+            {
+                ModSetting setting = tags.Settings[i];
+                if (setting == null || !setting.Saved) continue;
+                if (setting.Key == "style") setting.Deserialize("6");
+                else if (setting.Key == "look") setting.Deserialize("1");
+            }
+            SaveSettingsNoFlush(tags);
+        }
+
+        /// <summary>
+        /// Keeps hidden legacy mods switched off and hands their saved on/off
+        /// state to the mod that replaced them (Player HUD -> Name Tags).
+        /// </summary>
+        private static void MigrateHiddenEnabled(bool queueRestore)
+        {
+            Mod nameTags = null, playerHud = null;
+            for (int i = 0; i < All.Count; i++)
+            {
+                if (All[i] is NonsenseMenu.Mods.Overlays.NameTags) nameTags = All[i];
+                else if (All[i] is NonsenseMenu.Mods.Overlays.PlayerHud) playerHud = All[i];
+            }
+            if (nameTags == null) return;
+
+            if (playerHud != null
+                && EnabledEntries.TryGetValue(playerHud, out ConfigEntry<bool> hudEntry)
+                && hudEntry.Value)
+            {
+                hudEntry.Value = false;
+                PendingRestoreSet.Remove(playerHud);
+                if (EnabledEntries.TryGetValue(nameTags, out ConfigEntry<bool> tagEntry) && !tagEntry.Value)
+                {
+                    tagEntry.Value = true;
+                    if (queueRestore && PendingRestoreSet.Add(nameTags))
+                    {
+                        PendingRestore.Enqueue(nameTags);
+                    }
+                    else if (!queueRestore)
+                    {
+                        SetEffect(nameTags, true);
+                    }
+                }
+            }
+
+            // A hidden toggle must never stay armed: it has no row to turn it off.
+            for (int i = 0; i < All.Count; i++)
+            {
+                Mod mod = All[i];
+                if (mod == null || !mod.Hidden) continue;
+                ConfigEntry<bool> entry;
+                if (EnabledEntries.TryGetValue(mod, out entry) && entry.Value) entry.Value = false;
+                if (mod.Enabled)
+                {
+                    try { SetEffect(mod, false); } catch { }
                 }
             }
         }
@@ -556,7 +652,7 @@ namespace NonsenseMenu.Mods.Core
             var mods = new List<Mod>();
             for (int i = 0; i < All.Count; i++)
             {
-                if (CategoryOf(All[i]) == category) mods.Add(All[i]);
+                if (!All[i].Hidden && CategoryOf(All[i]) == category) mods.Add(All[i]);
             }
 
             var result = new List<KeyValuePair<string, List<Mod>>>();
@@ -619,7 +715,7 @@ namespace NonsenseMenu.Mods.Core
             var mods = new List<Mod>();
             for (int i = 0; i < All.Count; i++)
             {
-                if (CategoryOf(All[i]) == category) mods.Add(All[i]);
+                if (!All[i].Hidden && CategoryOf(All[i]) == category) mods.Add(All[i]);
             }
             if (mode == 0) mods.Sort((a, b) => Order(a).CompareTo(Order(b)));
             // (All is already A–Z for the other modes.)
@@ -736,7 +832,7 @@ namespace NonsenseMenu.Mods.Core
             get
             {
                 EnsureLoaded();
-                return All;
+                return Visible;
             }
         }
 
@@ -753,7 +849,7 @@ namespace NonsenseMenu.Mods.Core
             int count = 0;
             for (int i = 0; i < All.Count; i++)
             {
-                if (CategoryOf(All[i]) == category) count++;
+                if (!All[i].Hidden && CategoryOf(All[i]) == category) count++;
             }
             return count;
         }
@@ -851,7 +947,7 @@ namespace NonsenseMenu.Mods.Core
         /// </summary>
         internal static void AppendModRow(NonsenseSection section, NonsenseMenuBehaviour menu, Mod mod)
         {
-            if (section == null || mod == null) return;
+            if (section == null || mod == null || mod.Hidden) return;
 
             Mod captured = mod;
 

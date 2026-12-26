@@ -32,22 +32,16 @@ namespace NonsenseMenu.Menu
             page.Tag = Tag;
 
             // Make sure every entry exists before the first frame it runs.
-            ProfilerStats.Register(ProfilerStats.PlayerHudKey, "Player HUD",
-                "Pooled per-player world-space cards");
-            ProfilerStats.Register(ProfilerStats.NameTagsKey, "Name Tags",
-                "Pooled name labels above every remote rig");
+            ProfilerStats.Register(ProfilerStats.NameTagsKey, "HUD Nametag",
+                "Pooled see-through merged nametags above every remote rig");
             ProfilerStats.Register(ProfilerStats.GunLibKey, "GunLib",
                 "Aim ray, visibility-filtered raycast, beam and ring");
             ProfilerStats.Register(ProfilerStats.ConstructionKey, "Construction",
                 "Aim ray, preview, weld bookkeeping and demolition");
 
             page.Section("Frame cost", "A few tenths of a millisecond per active feature is normal")
-                .LiveLabel("Player HUD",
-                    "Roster refresh, billboards, distance fade and cached text",
-                    () => ProfilerStats.Describe(ProfilerStats.PlayerHudKey),
-                    () => ProfilerStats.Get(ProfilerStats.PlayerHudKey).Active)
-                .LiveLabel("Name Tags",
-                    "Pooled name labels, billboards and distance fade",
+                .LiveLabel("HUD Nametag",
+                    "Pooled merged nametag, billboards, distance fade and cached text",
                     () => ProfilerStats.Describe(ProfilerStats.NameTagsKey),
                     () => ProfilerStats.Get(ProfilerStats.NameTagsKey).Active)
                 .LiveLabel("GunLib",

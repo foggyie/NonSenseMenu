@@ -60,6 +60,11 @@ namespace NonsenseMenu.Mods.Visual
             public SkinnedMeshRenderer Mask, Hull, Glow;
             public MaterialPropertyBlock Block;
             public Shell Shell;
+            public Mesh HullMesh, GlowMesh;
+            public Color32[] Colors, GlowColors;
+            public string MeshKey, ColorKey;
+            public float NextColors;
+            public bool Dynamic;
         }
 
         private readonly Dictionary<VRRig, Ghost> _ghosts = new Dictionary<VRRig, Ghost>();
@@ -197,7 +202,16 @@ namespace NonsenseMenu.Mods.Visual
                     if (!inRange) { index++; continue; }
 
                     if (ghost.Glow != null && ghost.Glow.enabled != _glow) ghost.Glow.enabled = _glow;
-                    Tint(ghost, rig, index);
+                    bool dynamic = DynamicColors();
+                    if (ghost.Dynamic != dynamic) SetGhostDynamic(ghost, dynamic);
+                    if (ghost.Dynamic)
+                    {
+                        string key = ColorSettingsKey();
+                        if (ghost.ColorKey != key) { ghost.ColorKey = key; ghost.NextColors = 0f; }
+                        SyncDynamicGeometry(ghost);
+                        if (now >= ghost.NextColors) UpdateGhostColors(ghost, rig, index, now);
+                    }
+                    Tint(ghost);
                     index++;
                 }
             }
@@ -384,12 +398,97 @@ namespace NonsenseMenu.Mods.Visual
             if (b.Hull != null) Object.Destroy(b.Hull);
         }
 
-        /// <summary>Per-player tint (player color / rainbow); preset colors live in the shell.</summary>
-        private void Tint(Ghost ghost, VRRig rig, int index)
+        private bool DynamicColors()
         {
-            Color tint = Color.white;
-            if (_color == 0 || _color == 7) tint = PresetColor(rig, index, _color);
-            ghost.Block.SetColor("_Color", tint);
+            return IsDynamicColor(_color) || (_gradient && IsDynamicColor(_color2));
+        }
+
+        private static bool IsDynamicColor(int choice) { return choice == 0 || choice == 7; }
+
+        private string ColorSettingsKey()
+        {
+            return _color + "|" + _color2 + "|" + _gradient + "|" + _gradientMove;
+        }
+
+        /// <summary>
+        /// Static presets share one colored shell across players. Player color / rainbow
+        /// are different for every player and change at runtime, so those ghosts get
+        /// their own copy of the shell and vertex colors (gradient endpoints included).
+        /// </summary>
+        private void SetGhostDynamic(Ghost ghost, bool dynamic)
+        {
+            ghost.Dynamic = dynamic;
+            if (dynamic)
+            {
+                int count = ghost.Shell.Height.Length;
+                if (ghost.HullMesh == null)
+                {
+                    ghost.HullMesh = Object.Instantiate(ghost.Shell.Hull);
+                    ghost.HullMesh.name = "Nonsense Outline Shell (player)";
+                    ghost.HullMesh.hideFlags = HideFlags.HideAndDontSave;
+                    ghost.GlowMesh = Object.Instantiate(ghost.Shell.Glow);
+                    ghost.GlowMesh.name = "Nonsense Outline Glow (player)";
+                    ghost.GlowMesh.hideFlags = HideFlags.HideAndDontSave;
+                    ghost.Colors = new Color32[count];
+                    ghost.GlowColors = new Color32[count];
+                }
+                ghost.Hull.sharedMesh = ghost.HullMesh;
+                if (ghost.Glow != null) ghost.Glow.sharedMesh = ghost.GlowMesh;
+                ghost.MeshKey = ghost.Shell.Key;
+                ghost.NextColors = 0f;
+            }
+            else
+            {
+                if (ghost.HullMesh != null) Object.Destroy(ghost.HullMesh);
+                if (ghost.GlowMesh != null) Object.Destroy(ghost.GlowMesh);
+                ghost.HullMesh = ghost.GlowMesh = null;
+                ghost.Colors = ghost.GlowColors = null;
+                if (ghost.Hull != null) ghost.Hull.sharedMesh = ghost.Shell.Hull;
+                if (ghost.Glow != null) ghost.Glow.sharedMesh = ghost.Shell.Glow;
+            }
+        }
+
+        private static void SyncDynamicGeometry(Ghost ghost)
+        {
+            Shell shell = ghost.Shell;
+            if (shell == null || ghost.HullMesh == null || ghost.MeshKey == shell.Key) return;
+            ghost.MeshKey = shell.Key;
+            ghost.HullMesh.vertices = shell.Hull.vertices;
+            ghost.HullMesh.bounds = shell.Hull.bounds;
+            if (ghost.GlowMesh != null)
+            {
+                ghost.GlowMesh.vertices = shell.Glow.vertices;
+                ghost.GlowMesh.bounds = shell.Glow.bounds;
+            }
+            ghost.NextColors = 0f;
+        }
+
+        private void UpdateGhostColors(Ghost ghost, VRRig rig, int index, float now)
+        {
+            Color top = PresetColor(rig, index, _color);
+            Color bottom = _gradient ? PresetColor(rig, index, _color2) : top;
+            float shift = _gradientMove ? now * 0.35f : 0f;
+            float[] height = ghost.Shell.Height;
+            Color32[] colors = ghost.Colors;
+            Color32[] glow = ghost.GlowColors;
+            for (int v = 0; v < height.Length; v++)
+            {
+                float t = height[v];
+                if (_gradientMove) t = Mathf.PingPong(t + shift, 1f);
+                Color c = _gradient ? Color.Lerp(bottom, top, t) : top;
+                colors[v] = c;
+                glow[v] = new Color(c.r, c.g, c.b, 0.3f);
+            }
+            if (ghost.HullMesh != null) ghost.HullMesh.colors32 = colors;
+            if (ghost.GlowMesh != null) ghost.GlowMesh.colors32 = glow;
+            bool moving = _gradientMove || _color == 7 || (_gradient && _color2 == 7);
+            ghost.NextColors = now + (moving ? 0.05f : 0.10f);
+        }
+
+        /// <summary>Vertex colors carry the full color; keep the material tint neutral.</summary>
+        private static void Tint(Ghost ghost)
+        {
+            ghost.Block.SetColor("_Color", Color.white);
             ghost.Hull.SetPropertyBlock(ghost.Block);
             if (ghost.Glow != null) ghost.Glow.SetPropertyBlock(ghost.Block);
         }
@@ -571,7 +670,7 @@ namespace NonsenseMenu.Mods.Visual
         public override void Update()
         {
             // Color settings changed: re-color the shells now.
-            string colorKey = _color + "|" + _color2 + "|" + _gradient + "|" + _gradientMove;
+            string colorKey = ColorSettingsKey();
             if (colorKey != _lastColorKey)
             {
                 foreach (KeyValuePair<Mesh, Shell> pair in _shells) pair.Value.NextColors = 0f;
@@ -594,8 +693,39 @@ namespace NonsenseMenu.Mods.Visual
 
         private static Color RigColor(VRRig rig)
         {
-            try { return rig.playerColor; }
-            catch { return Color.white; }
+            if (rig == null) return Color.white;
+            bool tried = false;
+            Color fallback = Color.white;
+            try
+            {
+                Color c = rig.playerColor;
+                tried = true;
+                if (c.r > 0.001f || c.g > 0.001f || c.b > 0.001f) return c;
+                fallback = c;
+            }
+            catch { }
+            try
+            {
+                Material mat = rig.myDefaultSkinMaterialInstance;
+                if (mat != null)
+                {
+                    Color c = mat.color;
+                    if (c.r > 0.001f || c.g > 0.001f || c.b > 0.001f) return c;
+                    if (!tried) { fallback = c; tried = true; }
+                }
+            }
+            catch { }
+            try
+            {
+                if (rig.mainSkin != null && rig.mainSkin.sharedMaterial != null)
+                {
+                    Color c = rig.mainSkin.sharedMaterial.color;
+                    if (c.r > 0.001f || c.g > 0.001f || c.b > 0.001f) return c;
+                    if (!tried) { fallback = c; tried = true; }
+                }
+            }
+            catch { }
+            return tried ? fallback : Color.white;
         }
 
         /// <summary>Player colors can be dark: lift them so the outline always pops.</summary>
@@ -618,6 +748,8 @@ namespace NonsenseMenu.Mods.Visual
         {
             if (ghost == null) return;
             if (ghost.Root != null) Object.Destroy(ghost.Root);
+            if (ghost.HullMesh != null) Object.Destroy(ghost.HullMesh);
+            if (ghost.GlowMesh != null) Object.Destroy(ghost.GlowMesh);
         }
 
         private static void FreeShell(Shell shell)

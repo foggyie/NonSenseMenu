@@ -118,7 +118,7 @@ namespace NonsenseMenu.Mods.Tools
 
         private MenuConfig _config;
         private LineRenderer _beam;
-        private LineRenderer _ring;
+        private GunMarker _marker;
         private Material _material;
         private VRRig _lockedRig;
         private float _lockUntil;
@@ -133,7 +133,6 @@ namespace NonsenseMenu.Mods.Tools
         private string _lastRingHex;
         private bool _lastUseTheme;
         private float _lastBeamWidth = -1f;
-        private float _lastRingWidth = -1f;
 
         private static readonly RaycastHit[] _raycastHits = new RaycastHit[64];
         // DefaultRaycastLayers minus UI. Triggers are ignored at the query level.
@@ -194,20 +193,7 @@ namespace NonsenseMenu.Mods.Tools
             _beam.sortingOrder = 330;
             _beam.enabled = false;
 
-            var ringObject = new GameObject("NonsenseGunTargetRing");
-            ringObject.transform.SetParent(transform, false);
-            _ring = ringObject.AddComponent<LineRenderer>();
-            _ring.positionCount = 32;
-            _ring.loop = true;
-            _ring.useWorldSpace = true;
-            _ring.numCapVertices = 4;
-            _ring.numCornerVertices = 4;
-            _ring.alignment = LineAlignment.View;
-            _ring.shadowCastingMode = ShadowCastingMode.Off;
-            _ring.receiveShadows = false;
-            _ring.material = _material;
-            _ring.sortingOrder = 331;
-            _ring.enabled = false;
+            _marker = new GunMarker("NonsenseGunMarker");
         }
 
         /// <summary>
@@ -266,11 +252,6 @@ namespace NonsenseMenu.Mods.Tools
                 tail.a = 0.25f;
                 _beam.endColor = tail;
             }
-            if (_ring != null)
-            {
-                _ring.startColor = ring;
-                _ring.endColor = ring;
-            }
         }
 
         private void ApplyWidths()
@@ -285,19 +266,11 @@ namespace NonsenseMenu.Mods.Tools
                 _beam.endWidth = Mathf.Max(0.0008f, beamWidth * 0.42f);
             }
 
-            float ringRadius = Mathf.Clamp(_config.GunRingSize.Value, 0.12f, 0.9f);
-            float ringWidth = Mathf.Max(0.004f, ringRadius * 0.026f);
-            if (_ring != null && !Mathf.Approximately(ringWidth, _lastRingWidth))
-            {
-                _lastRingWidth = ringWidth;
-                _ring.startWidth = ringWidth;
-                _ring.endWidth = ringWidth;
-            }
         }
 
         private void LateUpdate()
         {
-            if (_config == null || _beam == null || _ring == null) return;
+            if (_config == null || _beam == null || _marker == null) return;
 
             GunLibMod mod = GunLibMod.Instance;
             bool armed = mod != null ? mod.Enabled : _config.GunEnabled.Value;
@@ -332,8 +305,7 @@ namespace NonsenseMenu.Mods.Tools
                 if (!requireGrip && menuOpen && _config.GunShowMarker.Value &&
                     MarkedRig != null && IsRigAlive(MarkedRig))
                 {
-                    ApplyWidths();
-                    UpdateRing(GetRigCenter(MarkedRig), _config.GunRingSize.Value);
+                    ShowMarker(GetRigCenter(MarkedRig), _config.GunRingSize.Value);
                 }
 
                 ProfilerStats.Record(ProfilerStats.GunLibKey, 0.0, false);
@@ -453,18 +425,18 @@ namespace NonsenseMenu.Mods.Tools
                     Vector3 ringPoint = currentRig != null && ringRig == currentRig
                         ? hitPoint
                         : GetRigCenter(ringRig);
-                    UpdateRing(ringPoint, _config.GunRingSize.Value);
+                    ShowMarker(ringPoint, _config.GunRingSize.Value);
                 }
                 else
                 {
-                    // Always draw the aiming ring at the beam tip so PC and VR
+                    // Always draw the aiming marker at the beam tip so PC and VR
                     // users have clear visual feedback where the gun is aiming.
-                    UpdateRing(hitPoint, _config.GunRingSize.Value * 0.55f);
+                    ShowMarker(hitPoint, _config.GunRingSize.Value * 0.55f);
                 }
             }
             else
             {
-                _ring.enabled = false;
+                _marker.Hide();
             }
 
             ProfilerStats.Record(ProfilerStats.GunLibKey, ProfilerStats.ElapsedMs(start), true);
@@ -964,39 +936,29 @@ namespace NonsenseMenu.Mods.Tools
         }
 
         /// <summary>
-        /// Draws a camera-facing ring around an exact world point. The caller
-        /// passes the accepted hit point for the current target, which is what
-        /// keeps the beam end and the ring in the same place.
+        /// Draws the fixed-pointer style marker (ring + dot + arrow) around an
+        /// exact world point. The caller passes the accepted hit point for the
+        /// current target, which keeps the beam end and the marker together.
         /// </summary>
-        private void UpdateRing(Vector3 center, float radius)
+        private void ShowMarker(Vector3 center, float radius)
         {
-            if (_ring == null) return;
-
-            radius = Mathf.Clamp(radius, 0.12f, 0.9f);
+            if (_marker == null) return;
 
             Camera camera = NonsenseMenuBehaviour.ResolveViewCamera();
-            Vector3 right = camera != null ? camera.transform.right : Vector3.right;
-            Vector3 up = camera != null ? camera.transform.up : Vector3.forward;
+            if (camera == null) camera = Camera.main;
+            if (camera == null) { _marker.Hide(); return; }
 
-            int count = _ring.positionCount;
-            for (int i = 0; i < count; i++)
-            {
-                float angle = (i / (float)count) * Mathf.PI * 2f;
-                Vector3 point = center +
-                                right * (Mathf.Cos(angle) * radius) +
-                                up * (Mathf.Sin(angle) * radius);
-                _ring.SetPosition(i, point);
-            }
-
-            _ring.startColor = _ringColor;
-            _ring.endColor = _ringColor;
-            _ring.enabled = true;
+            Color ring = _ringColor;
+            ring.a = 0.95f;
+            Color arrow = Color.Lerp(ring, Color.white, 0.35f);
+            arrow.a = 1f;
+            _marker.Show(camera, center, radius, ring, arrow);
         }
 
         private void HideVisuals()
         {
             if (_beam != null) _beam.enabled = false;
-            if (_ring != null) _ring.enabled = false;
+            if (_marker != null) _marker.Hide();
         }
 
         private void ClearPending()
@@ -1010,6 +972,7 @@ namespace NonsenseMenu.Mods.Tools
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (_marker != null) { _marker.Destroy(); _marker = null; }
             if (_material != null) Destroy(_material);
         }
     }

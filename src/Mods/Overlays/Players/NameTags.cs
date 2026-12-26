@@ -81,8 +81,10 @@ namespace NonsenseMenu.Mods.Overlays
         private bool _platformBadge = true;
         private bool _showPills = true;
         private bool _showDistance = true;
-        private int _look;                  // 0 text only (no UI), 1 card UI
-        private bool _showFps;
+        private int _look = 1;              // 0 text only (no UI), 1 card UI (merged by default)
+        private bool _showFps = true;
+        private bool _showSpeed;
+        private bool _showColorCode;
         private bool _showMods = true;
         private bool _upperName;
         private bool _throughWalls = true;
@@ -96,7 +98,8 @@ namespace NonsenseMenu.Mods.Overlays
         private bool _hideSelf = true;
         private bool _hideOffscreen = true;
 
-        private int _style;
+        private int _style = 6;             // Merged: the single see-through HUD nametag look
+        private bool _big = true;
         private int _nameColor;
         private bool _styleDirty;
 
@@ -139,7 +142,7 @@ namespace NonsenseMenu.Mods.Overlays
                     _styleDirty = true;
                 }));
             AddSetting(ModSetting.Dropdown("style", "Card style",
-                "Appearance preset: Classic, VRChat, Fortnite, Minimal or Glass",
+                "Appearance preset: Classic, VRChat, Fortnite, Minimal, Glass, Clean or Merged (mint name, FPS/mods row and dots)",
                 OverlayStyles.Names,
                 () => _style,
                 value =>
@@ -148,6 +151,9 @@ namespace NonsenseMenu.Mods.Overlays
                     _style = value;
                     _styleDirty = true;
                 }));
+            AddSetting(ModSetting.Toggle("big", "Big merged card",
+                "Draw the Merged style larger: bigger name, info row and dots",
+                () => _big, value => { _big = value; _styleDirty = true; }));
             AddSetting(ModSetting.Dropdown("namecolor", "Name color",
                 "Style default, theme text, plain white, or the player's rig color",
                 new[] { "Style default", "Theme", "White", "Rig color" },
@@ -175,8 +181,12 @@ namespace NonsenseMenu.Mods.Overlays
                 () => _platformBadge, value => _platformBadge = value));
             AddSetting(ModSetting.Toggle("distance", "Distance pill", "How far away they are",
                 () => _showDistance, value => _showDistance = value));
-            AddSetting(ModSetting.Toggle("fps", "FPS pill", "Their frame rate (green / yellow / red)",
+            AddSetting(ModSetting.Toggle("fps", "FPS pill", "Reported frame rate from each player's VRRig; unknown when unavailable",
                 () => _showFps, value => _showFps = value));
+            AddSetting(ModSetting.Toggle("speed", "Speed pill", "Live movement speed in m/s measured from each player's rig position",
+                () => _showSpeed, value => _showSpeed = value));
+            AddSetting(ModSetting.Toggle("colorcode", "Color code pill", "0-9 Gorilla colour code tinted with their actual colour",
+                () => _showColorCode, value => _showColorCode = value));
             AddSetting(ModSetting.Toggle("mods", "Detected mods", "Mods found in their custom properties (illegal ones in red)",
                 () => _showMods, value => _showMods = value));
             AddSetting(ModSetting.Text("custom", "Custom tag", "Extra tag shown on everyone (empty = none)",
@@ -221,6 +231,7 @@ namespace NonsenseMenu.Mods.Overlays
         public override void Update()
         {
             long start = ProfilerStats.Timestamp;
+            RemoteSpeedTracker.Tick();
             float now = Time.unscaledTime;
 
             if (_camera == null) _camera = NonsenseMenuBehaviour.ResolveViewCamera();
@@ -405,7 +416,17 @@ namespace NonsenseMenu.Mods.Overlays
             RectTransform borderRect = NonsenseUI.Rect("Border", rect);
             NonsenseUI.Stretch(borderRect);
             tag.Border = ApplyImage(NonsenseUI.Panel(borderRect, border, style.CornerRadius + 1));
-            NonsenseTheme.Bind(tag.Border, NonsenseRole.Accent, style.BorderAlpha);
+            if (style.Merged && style.UseTint)
+            {
+                // Mint ESP-style frame around the unified HUD nametag.
+                Color frame = style.Tint;
+                frame.a = 0.72f;
+                tag.Border.color = frame;
+            }
+            else
+            {
+                NonsenseTheme.Bind(tag.Border, NonsenseRole.Accent, style.BorderAlpha);
+            }
             tag.Border.gameObject.SetActive(style.ShowBorder);
 
             RectTransform backgroundRect = NonsenseUI.Rect("Background", rect);
@@ -437,7 +458,12 @@ namespace NonsenseMenu.Mods.Overlays
                 TextAlignmentOptions.Left, style.BoldName, false);
             tag.Title.overflowMode = TextOverflowModes.Overflow;
             ApplyText(tag.Title);
-            if (themeName) NonsenseTheme.Bind(tag.Title, NonsenseRole.TextPrimary);
+            if (style.Merged && _outlineMaterial != null)
+            {
+                // ESP-style outlined text so the merged name stays readable on any background.
+                tag.Title.fontSharedMaterial = _outlineMaterial;
+            }
+            if (themeName && !(style.Merged && _nameColor == 0)) NonsenseTheme.Bind(tag.Title, NonsenseRole.TextPrimary);
 
             RectTransform subtitleRect = NonsenseUI.TopLeft("Pills", rect, 10f, 26f, width - 20f, 16f);
             tag.SubtitleRect = subtitleRect;
@@ -446,6 +472,11 @@ namespace NonsenseMenu.Mods.Overlays
             tag.Subtitle.overflowMode = TextOverflowModes.Overflow;
             ApplyText(tag.Subtitle);
             tag.Subtitle.gameObject.SetActive(false);
+            if (style.Merged)
+            {
+                tag.Subtitle.fontSize = 13f;
+                tag.Subtitle.alignment = TextAlignmentOptions.Left;
+            }
 
             if (TextOnly)
             {
@@ -515,7 +546,8 @@ namespace NonsenseMenu.Mods.Overlays
                 tag.Root.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
             }
 
-            tag.Root.transform.localScale = Vector3.one * (PixelScale * _size);
+            float big = _big && OverlayStyles.Get(_style).Merged ? 1.18f : 1f;
+            tag.Root.transform.localScale = Vector3.one * (PixelScale * _size * big);
         }
 
         private void RefreshText(Tag tag)
@@ -570,6 +602,8 @@ namespace NonsenseMenu.Mods.Overlays
         private string Pills(Tag tag, NetPlayer player)
         {
             if (!_showPills) return string.Empty;
+            OverlayStyle pstyle = OverlayStyles.Get(_style);
+            if (pstyle.Merged && !TextOnly) return MergedPills(tag, player);
             var sb = new System.Text.StringBuilder(160);
             if (_platformBadge)
             {
@@ -585,8 +619,23 @@ namespace NonsenseMenu.Mods.Overlays
             if (_showFps && tag.Rig != null)
             {
                 int fps = PlayerActions.GetRigFps(tag.Rig);
-                if (fps >= 0)
-                    Pill(sb, fps + " FPS", fps < 30 ? new Color(1f, 0.35f, 0.35f) : fps < 60 ? new Color(1f, 0.8f, 0.27f) : new Color(0.35f, 1f, 0.55f));
+                Pill(sb, fps >= 0 ? fps + " FPS" : "FPS ?",
+                    fps < 0 ? new Color(0.72f, 0.76f, 0.82f) : fps < 30 ? new Color(1f, 0.35f, 0.35f) : fps < 60 ? new Color(1f, 0.8f, 0.27f) : new Color(0.35f, 1f, 0.55f));
+            }
+            if (_showSpeed && tag.Rig != null)
+            {
+                float speed = RemoteSpeedTracker.GetSpeed(tag.Rig);
+                if (speed >= 0f)
+                {
+                    Pill(sb, speed.ToString("0.0") + " m/s",
+                        speed >= 12f ? new Color(1f, 0.55f, 0.3f) : new Color(0.62f, 0.82f, 1f));
+                }
+            }
+            if (_showColorCode && tag.Rig != null)
+            {
+                Color fur = PlayerActions.GetRigColor(tag.Rig);
+                fur.a = 1f;
+                Pill(sb, "COL " + PlayerActions.ColorCode9(fur), fur);
             }
             if (_showMods && player != null)
             {
@@ -622,9 +671,99 @@ namespace NonsenseMenu.Mods.Overlays
               .Append(ColorUtility.ToHtmlStringRGB(color)).Append("><b>").Append(text).Append("</b></color></mark>");
         }
 
+        /// <summary>Merged style info row: tick, FPS, mods and five coloured status dots.</summary>
+        private string MergedPills(Tag tag, NetPlayer player)
+        {
+            OverlayStyle style = OverlayStyles.Get(_style);
+            var sb = new System.Text.StringBuilder(220);
+            Color mint = style.UseTint ? style.Tint : new Color(0.37f, 0.94f, 0.75f, 1f);
+            sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(mint)).Append("><b>\u2713</b></color>");
+            sb.Append("  <color=#B5B0A6>\u00B7</color> ");
+            if (_showFps)
+            {
+                int fps = tag.Rig != null ? PlayerActions.GetRigFps(tag.Rig) : -1;
+                string ft = fps >= 0 ? fps + " FPS" : "FPS ?";
+                Color fc = fps < 0 ? new Color(0.76f, 0.76f, 0.8f) : fps < 30 ? new Color(1f, 0.35f, 0.35f)
+                    : fps < 60 ? new Color(1f, 0.8f, 0.27f) : new Color(0.35f, 1f, 0.55f);
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(fc)).Append("><b>").Append(ft).Append("</b></color>");
+            }
+            else sb.Append("<color=#B5B0A6>Live</color>");
+            sb.Append(" <color=#B5B0A6>\u00B7</color> ");
+            int mods = 0;
+            bool illegalMod = false;
+            string firstMod = null;
+            if (_showMods && player != null)
+            {
+                List<PlayerActions.CustomPropEntry> entries = PlayerActions.GetPlayerCustomPropEntries(player);
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (string.IsNullOrEmpty(entries[i].DetectedMod)) continue;
+                    mods++;
+                    if (entries[i].IsIllegal) illegalMod = true;
+                    if (firstMod == null) firstMod = entries[i].DetectedMod;
+                }
+            }
+            if (_showMods && mods > 0)
+            {
+                string mt = mods == 1 ? firstMod.ToUpperInvariant() + " Mod" : mods + " Mods";
+                Color mc = illegalMod ? new Color(1f, 0.35f, 0.35f) : new Color(0.96f, 0.62f, 0.82f);
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(mc)).Append("><b>").Append(EscapeTmp(mt)).Append("</b></color>");
+            }
+            else sb.Append("<color=#B5B0A6>").Append(_showMods ? "No Mods" : "Mods").Append("</color>");
+            sb.Append("   ");
+
+            bool master = false;
+            try { master = player != null && player.IsMasterClient; } catch { }
+            bool tagged = tag.Rig != null && PlayerActions.IsInfected(tag.Rig, player);
+            bool talking = tag.Rig != null && PlayerActions.IsRigSpeaking(tag.Rig);
+            string plat = _platformBadge ? PlayerActions.PlatformTag(player, tag.Rig) : null;
+            MergedDot(sb, new Color(1f, 0.84f, 0.35f), true);
+            MergedDot(sb, new Color(1f, 0.42f, 0.42f), tagged || master);
+            MergedDot(sb, new Color(0.48f, 0.66f, 1f), !string.IsNullOrEmpty(plat));
+            MergedDot(sb, new Color(0.48f, 0.92f, 0.56f), talking);
+            MergedDot(sb, new Color(1f, 0.84f, 0.35f), mods > 0 || master);
+            return sb.ToString();
+        }
+
+        private static void MergedDot(System.Text.StringBuilder sb, Color c, bool on)
+        {
+            if (!on) c = Color.Lerp(new Color(0.38f, 0.36f, 0.42f, 1f), c, 0.5f);
+            sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append(">\u25CF</color> ");
+        }
+
+        private static string EscapeTmp(string s)
+        {
+            return string.IsNullOrEmpty(s) ? string.Empty : s.Replace("<", "<noparse><</noparse>");
+        }
+
         /// <summary>Sizes the card to its text: dot + name on top, pills under it.</summary>
         private void Layout(Tag tag, bool pills)
         {
+            OverlayStyle style = OverlayStyles.Get(_style);
+            if (style.Merged && !TextOnly)
+            {
+                const float padM = 14f;
+                const float dotM = 15f, gapM = 8f;
+                float nameM = tag.Title.GetPreferredValues(tag.Title.text).x;
+                float pillM = pills ? tag.Subtitle.GetPreferredValues(tag.Subtitle.text).x + 6f : 0f;
+                float innerM = Mathf.Max(dotM + gapM + nameM, pillM);
+                float widthM = Mathf.Clamp(innerM + padM * 2f, 150f, 490f);
+                float heightM = pills ? 56f : 34f;
+                tag.Width = widthM;
+                tag.RootRect.sizeDelta = new Vector2(widthM, heightM);
+                float blockM = dotM + gapM + nameM;
+                float leftM = Mathf.Max(padM, (widthM - blockM) * 0.5f);
+                if (tag.SwatchRect != null) tag.SwatchRect.anchoredPosition = new Vector2(leftM, -(6f + (20f - dotM) * 0.5f));
+                tag.SwatchRect.sizeDelta = new Vector2(dotM, dotM);
+                tag.TitleRect.anchoredPosition = new Vector2(leftM + dotM + gapM, -5f);
+                tag.TitleRect.sizeDelta = new Vector2(nameM + 4f, 24f);
+                if (tag.SubtitleRect != null)
+                {
+                    tag.SubtitleRect.anchoredPosition = new Vector2(padM, -30f);
+                    tag.SubtitleRect.sizeDelta = new Vector2(widthM - padM * 2f, 20f);
+                }
+                return;
+            }
             const float pad = 10f;
             float dot = TextOnly ? 0f : 12f, gap = TextOnly ? 0f : 7f;
             float nameW = tag.Title.GetPreferredValues(tag.Title.text).x;
@@ -688,9 +827,13 @@ namespace NonsenseMenu.Mods.Overlays
         private void ApplyNameColor(Tag tag, OverlayStyle style)
         {
             int mode = _nameColor;
-            if (mode == 0) mode = style.WhiteName ? 2 : 1;
+            if (mode == 0) mode = style.UseTint ? 4 : style.WhiteName ? 2 : 1;
 
-            if (mode == 2)
+            if (mode == 4)
+            {
+                tag.Title.color = style.Tint;
+            }
+            else if (mode == 2)
             {
                 tag.Title.color = Color.white;
             }

@@ -78,6 +78,8 @@ namespace NonsenseMenu.Menu
         private NonsenseMenu.Menu.Skins.SketchMenu _sketchMenu;
         private NonsenseMenu.Menu.Skins.SynapseMenu _synapseMenu;
         private NonsenseMenu.Menu.Skins.OnyxMenu _onyxMenu;
+        private NonsenseMenu.Menu.Skins.XerxMenu _xerxMenu;
+        private NonsenseMenu.Menu.Skins.MinecraftMenu _minecraftMenu;
 
         /// <summary>True while the VR menu button (hand button or extra bind) is held down (Synapse: hold to open).</summary>
         internal bool MenuHeld { get; private set; }
@@ -252,7 +254,7 @@ namespace NonsenseMenu.Menu
             _open || ImGuiBridge.IsOpen || (_handheldMenu != null && _handheldMenu.IsOpen) ||
             (_waveMenu != null && _waveMenu.IsOpen) || (_fatefulMenu != null && _fatefulMenu.IsOpen) ||
             (_flowMenu != null && _flowMenu.IsOpen) || (_sketchMenu != null && _sketchMenu.IsOpen) ||
-            (_synapseMenu != null && _synapseMenu.IsOpen) || (_onyxMenu != null && _onyxMenu.IsOpen) ||
+            (_synapseMenu != null && _synapseMenu.IsOpen) || (_onyxMenu != null && _onyxMenu.IsOpen) || (_xerxMenu != null && _xerxMenu.IsOpen) || (_minecraftMenu != null && _minecraftMenu.IsOpen) ||
             NonsenseMenu.Menu.Skins.PanelSkin.AnyOpen;
 
         internal MenuConfig Config => _config;
@@ -271,6 +273,8 @@ namespace NonsenseMenu.Menu
                        (_sketchMenu != null && _sketchMenu.IsTyping) ||
                        (_synapseMenu != null && _synapseMenu.IsTyping) ||
                        (_onyxMenu != null && _onyxMenu.IsTyping) ||
+                       (_xerxMenu != null && _xerxMenu.IsTyping) ||
+                       (_minecraftMenu != null && _minecraftMenu.IsTyping) ||
                        (_handheldMenu != null && _handheldMenu.IsTyping) ||
                        NonsenseMenu.Menu.Skins.PanelSkin.AnyTyping;
             }
@@ -304,6 +308,10 @@ namespace NonsenseMenu.Menu
             _synapseMenu.Initialize(this, _config);
             _onyxMenu = Plugin.Root.AddComponent<NonsenseMenu.Menu.Skins.OnyxMenu>();
             _onyxMenu.Initialize(this, _config);
+            _xerxMenu = Plugin.Root.AddComponent<NonsenseMenu.Menu.Skins.XerxMenu>();
+            _xerxMenu.Initialize(this, _config);
+            _minecraftMenu = Plugin.Root.AddComponent<NonsenseMenu.Menu.Skins.MinecraftMenu>();
+            _minecraftMenu.Initialize(this, _config);
             NonsenseMenu.Menu.Skins.PanelSkin.CreateAll(Plugin.Root, this, _config);
             Plugin.Root.AddComponent<NonsenseMenu.Menu.Skins.WaveNotify>().Initialize(_config);
             NonsenseMenu.Menu.Skins.PageLines.PopOut = PopOut;
@@ -900,6 +908,8 @@ namespace NonsenseMenu.Menu
             if (style != 6 && _sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
             if (style != 11 && _synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
             if (style != 12 && _onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+            if (style != 13 && _xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+            if (style != 14 && _minecraftMenu != null && _minecraftMenu.IsOpen) _minecraftMenu.SetOpen(false);
             NonsenseMenu.Menu.Skins.PanelSkin.CloseOthers(style);
             if (style != 0 && _open) CloseMenu();
             if (style != 1 && _handheldMenu != null && _handheldMenu.IsOpen) _handheldMenu.SetOpen(false);
@@ -956,7 +966,7 @@ namespace NonsenseMenu.Menu
             bool anyOpen = _open || ImGuiBridge.IsOpen || (_handheldMenu != null && _handheldMenu.IsOpen) ||
                            (_waveMenu != null && _waveMenu.IsOpen) || (_fatefulMenu != null && _fatefulMenu.IsOpen) ||
                            (_flowMenu != null && _flowMenu.IsOpen) || (_sketchMenu != null && _sketchMenu.IsOpen) ||
-            (_synapseMenu != null && _synapseMenu.IsOpen) || (_onyxMenu != null && _onyxMenu.IsOpen) ||
+            (_synapseMenu != null && _synapseMenu.IsOpen) || (_onyxMenu != null && _onyxMenu.IsOpen) || (_xerxMenu != null && _xerxMenu.IsOpen) || (_minecraftMenu != null && _minecraftMenu.IsOpen) ||
             NonsenseMenu.Menu.Skins.PanelSkin.AnyOpen;
             if (flag3 && !_previousToggle && anyOpen && _config != null && _config.SetupDone.Value)
             {
@@ -971,6 +981,8 @@ namespace NonsenseMenu.Menu
                 if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
                 if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
                 if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+                if (_xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+                if (_minecraftMenu != null && _minecraftMenu.IsOpen) _minecraftMenu.SetOpen(false);
                 NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
             }
             else if (flag3 && !_previousToggle)
@@ -1046,6 +1058,35 @@ namespace NonsenseMenu.Menu
                     NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
                     _onyxMenu.Toggle();
                 }
+                else if (_config != null && _config.MenuStyle.Value == NonsenseMenu.Menu.Skins.XerxMenu.Style && _xerxMenu != null)
+                {
+                    if (_open) CloseMenu();
+                    if (ImGuiBridge.IsOpen) ImGuiBridge.SetOpen(false);
+                    if (_waveMenu != null && _waveMenu.IsOpen) _waveMenu.SetOpen(false);
+                    if (_fatefulMenu != null && _fatefulMenu.IsOpen) _fatefulMenu.SetOpen(false);
+                    if (_flowMenu != null && _flowMenu.IsOpen) _flowMenu.SetOpen(false);
+                    if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
+                    if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
+                    if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+                    if (_handheldMenu != null && _handheldMenu.IsOpen) _handheldMenu.SetOpen(false);
+                    NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
+                    _xerxMenu.Toggle();
+                }
+                else if (_config != null && _config.MenuStyle.Value == NonsenseMenu.Menu.Skins.MinecraftMenu.Style && _minecraftMenu != null)
+                {
+                    if (_open) CloseMenu();
+                    if (ImGuiBridge.IsOpen) ImGuiBridge.SetOpen(false);
+                    if (_waveMenu != null && _waveMenu.IsOpen) _waveMenu.SetOpen(false);
+                    if (_fatefulMenu != null && _fatefulMenu.IsOpen) _fatefulMenu.SetOpen(false);
+                    if (_flowMenu != null && _flowMenu.IsOpen) _flowMenu.SetOpen(false);
+                    if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
+                    if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
+                    if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+                    if (_xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+                    if (_handheldMenu != null && _handheldMenu.IsOpen) _handheldMenu.SetOpen(false);
+                    NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
+                    _minecraftMenu.Toggle();
+                }
                 else if (_config != null && NonsenseMenu.Menu.Skins.PanelSkin.For(_config.MenuStyle.Value) != null)
                 {
                     if (_open) CloseMenu();
@@ -1056,6 +1097,8 @@ namespace NonsenseMenu.Menu
                     if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
                     if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
                     if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+                    if (_xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+                    if (_minecraftMenu != null && _minecraftMenu.IsOpen) _minecraftMenu.SetOpen(false);
                     if (_handheldMenu != null && _handheldMenu.IsOpen) _handheldMenu.SetOpen(false);
                     NonsenseMenu.Menu.Skins.PanelSkin.CloseOthers(_config.MenuStyle.Value);
                     NonsenseMenu.Menu.Skins.PanelSkin.For(_config.MenuStyle.Value).Toggle();
@@ -1080,6 +1123,8 @@ namespace NonsenseMenu.Menu
                     if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
                     if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
                     if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+                    if (_xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+                    if (_minecraftMenu != null && _minecraftMenu.IsOpen) _minecraftMenu.SetOpen(false);
                     NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
                     OpenMenu();
                 }
@@ -1792,6 +1837,8 @@ namespace NonsenseMenu.Menu
             if (style != 6 && _sketchMenu != null) _sketchMenu.SetOpen(false);
             if (style != 11 && _synapseMenu != null) _synapseMenu.SetOpen(false);
             if (style != 12 && _onyxMenu != null) _onyxMenu.SetOpen(false);
+            if (style != 13 && _xerxMenu != null) _xerxMenu.SetOpen(false);
+            if (style != 14 && _minecraftMenu != null) _minecraftMenu.SetOpen(false);
             // Settings only lists rows for the style in use: rebuild it for the new one.
             QueueRebuild();
 
@@ -1801,6 +1848,20 @@ namespace NonsenseMenu.Menu
                 CloseMenu();
                 if (_handheldMenu != null) _handheldMenu.SetOpen(false);
                 NonsenseMenu.Menu.Skins.PanelSkin.For(style).SetOpen(true);
+            }
+            else if (style == 14)
+            {
+                ImGuiBridge.SetOpen(false);
+                CloseMenu();
+                if (_handheldMenu != null) _handheldMenu.SetOpen(false);
+                if (_minecraftMenu != null) _minecraftMenu.SetOpen(true);
+            }
+            else if (style == 13)
+            {
+                ImGuiBridge.SetOpen(false);
+                CloseMenu();
+                if (_handheldMenu != null) _handheldMenu.SetOpen(false);
+                if (_xerxMenu != null) _xerxMenu.SetOpen(true);
             }
             else if (style == 12)
             {
@@ -2576,6 +2637,8 @@ namespace NonsenseMenu.Menu
             {
                 return;
             }
+            if (_xerxMenu != null && _xerxMenu.IsOpen && _xerxMenu.ShowPageByRef(tag, fallbackTitle)) return;
+            if (_minecraftMenu != null && _minecraftMenu.IsOpen && _minecraftMenu.ShowPageByRef(tag, fallbackTitle)) return;
             if (!_open || _window == null)
             {
                 return;
@@ -2613,6 +2676,8 @@ namespace NonsenseMenu.Menu
                 ImGuiBridge.ShowPage(SettingsTidy.Apply(this, mod, ModRegistry.BuildSettingsPage(this, mod)));
                 return;
             }
+            if (mod != null && _xerxMenu != null && _xerxMenu.IsOpen) { _xerxMenu.ShowModSettings(mod); return; }
+            if (mod != null && _minecraftMenu != null && _minecraftMenu.IsOpen) { _minecraftMenu.ShowModSettings(mod); return; }
             if (!_open || _window == null || mod == null) return;
 
             NonsensePage page = SettingsTidy.Apply(this, mod, ModRegistry.BuildSettingsPage(this, mod));
@@ -2645,6 +2710,8 @@ namespace NonsenseMenu.Menu
                 ImGuiBridge.ShowPage(ModuleSettings.Build(key, this, _config));
                 return;
             }
+            if (!string.IsNullOrEmpty(key) && _xerxMenu != null && _xerxMenu.IsOpen) { _xerxMenu.ShowModuleSettings(key); return; }
+            if (!string.IsNullOrEmpty(key) && _minecraftMenu != null && _minecraftMenu.IsOpen) { _minecraftMenu.ShowModuleSettings(key); return; }
             if (!_open || _window == null || string.IsNullOrEmpty(key))
             {
                 return;
@@ -3104,8 +3171,7 @@ namespace NonsenseMenu.Menu
                         _window.RootRect.rotation = Quaternion.Slerp(
                             _window.RootRect.rotation, _windowRotationTarget, rotationT);
 
-                        Vector3 liveOrigin = hand.position + hand.forward * 0.04f;
-                        Vector3 liveDir = hand.forward;
+                        VrPointerRay.Get(hand, false, 1f, out Vector3 liveOrigin, out Vector3 liveDir);
                         Vector3 desiredGrabWorld = liveOrigin + liveDir * _windowDragDepth;
 
                         Vector3 grabOffset = _window.RootRect.rotation *
@@ -3264,6 +3330,7 @@ namespace NonsenseMenu.Menu
         {
             if (_pointerLine != null && _pointerLine.enabled) _pointerLine.enabled = false;
             if (_menuCursorObj != null && _menuCursorObj.activeSelf) _menuCursorObj.SetActive(false);
+            FixedPointer.Hide(this);
         }
 
         private bool UpdatePointer(out Vector3 hit)
@@ -3333,18 +3400,16 @@ namespace NonsenseMenu.Menu
                     _pointerLine.SetPosition(1, end);
                 }
             }
-            if (_menuCursorObj != null)
+            if (_menuCursorObj != null && _menuCursorObj.activeSelf) _menuCursorObj.SetActive(false);
+            if (!_desktopPointer)
             {
-                bool showArrow = flag2 && !_desktopPointer && XRSettings.isDeviceActive &&
-                                 _config != null && _config.MenuStyle.Value == 0;
-                _menuCursorObj.SetActive(showArrow);
-                if (showArrow)
-                {
-                    _menuCursorObj.transform.position = cursorPoint;
-                    _menuCursorObj.transform.rotation = planeTransform.rotation;
-                    float scale = (_config != null ? _config.Scale.Value : 1f) * 0.00095f * MenuAnchor.PlayerScale;
-                    _menuCursorObj.transform.localScale = Vector3.one * scale;
-                }
+                Color pointerTint = _theme != null ? (Color)_theme.Pointer : new Color(0.3f, 0.65f, 1f);
+                FixedPointer.Show(this, flag2 ? hit : vector + vector2 * (2f * MenuAnchor.PlayerScale),
+                    flag2, _hovered != null, IsSelectHeld(), pointerTint);
+            }
+            else
+            {
+                FixedPointer.Hide(this);
             }
             return flag2;
         }
@@ -3413,8 +3478,7 @@ namespace NonsenseMenu.Menu
             if (XRSettings.isDeviceActive && GorillaTagger.Instance != null && GorillaTagger.Instance.rightHandTransform != null)
             {
                 Transform hand = GorillaTagger.Instance.rightHandTransform;
-                origin = hand.position + hand.forward * 0.04f;
-                direction = hand.forward;
+                VrPointerRay.Get(hand, false, 1f, out origin, out direction);
                 return true;
             }
             Camera camera = ResolveViewCamera();
@@ -3611,6 +3675,8 @@ namespace NonsenseMenu.Menu
             if (_sketchMenu != null && _sketchMenu.IsOpen) _sketchMenu.SetOpen(false);
             if (_synapseMenu != null && _synapseMenu.IsOpen) _synapseMenu.SetOpen(false);
             if (_onyxMenu != null && _onyxMenu.IsOpen) _onyxMenu.SetOpen(false);
+            if (_xerxMenu != null && _xerxMenu.IsOpen) _xerxMenu.SetOpen(false);
+            if (_minecraftMenu != null && _minecraftMenu.IsOpen) _minecraftMenu.SetOpen(false);
             NonsenseMenu.Menu.Skins.PanelSkin.CloseAll();
         }
 

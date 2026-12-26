@@ -13,6 +13,7 @@ Shader "Nonsense/UI/Glass"
         _TintAmount ("Tint amount", Float) = 0.45
         _Brightness ("Brightness", Float) = 1
         _Grain ("Grain", Float) = 0.025
+        _AlphaScale ("Alpha scale", Float) = 1
         _Overlay ("Screen overlay", Float) = 0
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -63,6 +64,7 @@ Shader "Nonsense/UI/Glass"
                 float _TintAmount;
                 float _Brightness;
                 float _Grain;
+                float _AlphaScale;
                 float _Overlay;
                 float4 _MainTex_ST;
             CBUFFER_END
@@ -128,7 +130,7 @@ Shader "Nonsense/UI/Glass"
                 half3 tint = lerp(_GlassTint.rgb, i.color.rgb * _GlassTint.rgb * 2.0, 0.35);
                 half3 c = lerp(behind * _Brightness, tint, saturate(_TintAmount));
                 c += (Hash(i.positionCS.xy) - 0.5) * _Grain;
-                return half4(c, alpha);
+                return half4(c, alpha * saturate(_AlphaScale));
             }
             ENDHLSL
         }

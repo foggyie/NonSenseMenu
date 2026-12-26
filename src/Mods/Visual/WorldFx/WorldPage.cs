@@ -92,6 +92,7 @@ namespace NonsenseMenu.Menu
             BuildLens(page);
             // Sky & Weather
             BuildWeather(page);
+            BuildNightSky(page);
             BuildSplashes(page);
             BuildWetAndGlow(page);
             BuildLightning(page);
@@ -478,6 +479,29 @@ namespace NonsenseMenu.Menu
                     () => S.IndoorMuffle, v => { S.IndoorMuffle = v; Live(v); });
         }
 
+        private static void BuildNightSky(NonsensePage page)
+        {
+            page.Section("Night skies", "Stars, moon and animated aurora ribbons drawn in the sky, behind the map, clouds and weather").InTab(TabSky)
+                .Button("Night Sky (Aurora)", "Starry night with aurora, a full moon and soft falling snow", "Apply",
+                    () => WorldFxPresets.Apply(WorldFxPresets.NightSky))
+                .Button("Real Snow", "Heavy settling snow, cold violet light, glowing lamps and RTX shaders", "Apply",
+                    () => WorldFxPresets.Apply(WorldFxPresets.RealSnow))
+                .Button("Real Rain", "Real downpour with streaks, splashes, wet mirror streets and glowing lights", "Apply",
+                    () => WorldFxPresets.Apply(WorldFxPresets.RealRain))
+                .Toggle("Enable night sky", "Draw the starfield, moon and aurora (part of World FX)",
+                    () => S.NightSkyEnabled, v => { S.NightSkyEnabled = v; Live(v); })
+                .Subheader("Stars & Moon")
+                .Slider("Star density", "How much of the sky is filled with stars", 0f, 1f,
+                    () => S.StarDensity, v => { S.StarDensity = v; NightSkyOn(); }, Pct)
+                .Slider("Star brightness", "Faint pinpoints to bright twinkling stars", 0f, 2f,
+                    () => S.StarBrightness, v => { S.StarBrightness = v; NightSkyOn(); }, v => N(v, "0.00") + "x")
+                .Slider("Moon", "Bright moon disc and its soft halo", 0f, 1f,
+                    () => S.Moon, v => { S.Moon = v; NightSkyOn(); }, Pct)
+                .Subheader("Aurora")
+                .Slider("Aurora", "Glowing green, teal and violet curtains in the night sky", 0f, 1f,
+                    () => S.Aurora, v => { S.Aurora = v; NightSkyOn(); }, Pct);
+        }
+
         private static void BuildSplashes(NonsensePage page)
         {
             page.Section("Step splashes", "Droplet orbs fly up wherever a gorilla's hand hits the ground, with ripples on floors").InTab(TabSky)
@@ -588,6 +612,7 @@ namespace NonsenseMenu.Menu
         private static void SplitOn() { S.SplitToning = true; S.PostEnabled = true; Live(); }
         private static void VignetteOn() { S.Vignette = true; S.PostEnabled = true; Live(); }
         private static void WeatherOn() { S.WeatherEnabled = true; Live(); }
+        private static void NightSkyOn() { S.NightSkyEnabled = true; Live(); }
         private static void LightningOn() { S.LightningEnabled = true; Live(); }
 
         private static string N(float value, string format)

@@ -363,6 +363,13 @@ namespace NonsenseMenu.Mods.Visual
                         info.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(PlayerActions.PlatformColor(platformTag)))
                             .Append(">").Append(platformTag.ToUpperInvariant()).Append("</color>");
                     }
+                    if (!self)
+                    {
+                        int fps = PlayerActions.GetRigFps(rig);
+                        if (info.Length > 0) info.Append("<color=#8A93A3>  ·  </color>");
+                        info.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(PlayerFpsChecker.FpsColor(fps)))
+                            .Append(">").Append(fps >= 0 ? fps + " FPS" : "-- FPS").Append("</color>");
+                    }
                     if (_config.EspShowInfectedTag.Value && isInfected)
                     {
                         if (info.Length > 0) info.Append("<color=#8A93A3>  ·  </color>");
@@ -497,7 +504,10 @@ namespace NonsenseMenu.Mods.Visual
 
         private void EnsureRigRenderers(Slot slot, VRRig rig)
         {
-            if (slot.Rig == rig && slot.Renderers != null) return;
+            // A rig can be discovered before its body renderers are assigned.
+            // Keep retrying an empty cache so chams can attach once the avatar
+            // finishes loading instead of remaining permanently invisible.
+            if (slot.Rig == rig && slot.Renderers != null && slot.Renderers.Length > 0) return;
             slot.Rig = rig;
             slot.SkinnedBody = null;
             slot.BonePairs.Clear();

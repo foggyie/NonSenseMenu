@@ -24,7 +24,9 @@ namespace NonsenseMenu.Menu
                 .InTab("Overview")
                 .LiveLabel("Service", "Is the Mothership SDK enabled in this build?",
                     () => MothershipActions.Enabled ? "Enabled" : "Disabled or still starting")
-                .LiveLabel("Sign-in", "Auth token the game holds after PlayFab login", () => MothershipActions.AccountLine)
+                .LiveLabel("Sign-in", "Current client login state", () => MothershipActions.AccountLine)
+                .LiveLabel("Sign-in check", "SDK, account ID and endpoint status; credentials stay hidden",
+                    () => MothershipActions.SignInDiagnostics)
                 .LiveLabel("Build", "Title, environment and deployment this client is on", () => MothershipActions.BuildLine)
                 .LiveLabel("Endpoint", "Backend URL the client is talking to", () => MothershipActions.EndpointLine)
                 .Button("Refresh everything", "Inventory, subscriptions, progression and room subscriptions", "Refresh",
@@ -37,7 +39,7 @@ namespace NonsenseMenu.Menu
                 .InTab("Overview")
                 .LiveLabel("Mothership ID", "Your backend account ID (requests always use the real one)",
                     () => MothershipActions.AccountIdDisplay)
-                .LiveLabel("Session", "Current Mothership session", () => MothershipActions.SessionLine)
+                .LiveLabel("Session", "Whether the SDK has a session (the value is hidden)", () => MothershipActions.SessionLine)
                 .Label("Other players", "Their IDs only exist if their client publishes one",
                     "custom property");
 

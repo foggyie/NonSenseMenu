@@ -240,8 +240,7 @@ namespace NonsenseMenu.ImGuiMenu
                 if (GorillaTagger.Instance == null) return;
                 t = hand.Left ? GorillaTagger.Instance.leftHandTransform : GorillaTagger.Instance.rightHandTransform;
                 if (t == null) return;
-                Vector3 rawOrigin = t.position + t.forward * 0.04f;
-                Vector3 rawDirection = t.forward;
+                VrPointerRay.Get(t, hand.Left, PlayerScale, out Vector3 rawOrigin, out Vector3 rawDirection);
                 float k = 1f - Mathf.Exp(-24f * dt);
                 if (!hand.HasSmooth)
                 {
@@ -354,6 +353,8 @@ namespace NonsenseMenu.ImGuiMenu
             if (hand.Hit || hand.Grabbing)
             {
                 PaintLaser(ref hand.Laser, origin, hitWorld, true, click || hand.Grabbing);
+                if (menuPointer)
+                    FixedPointer.Show(this, hitWorld, true, true, click || hand.Grabbing, ImGuiStyleBuilder.Accent(_config));
             }
             else if (!menuPointer)
             {

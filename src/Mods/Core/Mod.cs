@@ -64,6 +64,13 @@ namespace NonsenseMenu.Mods.Core
         public string Name { get; set; } = string.Empty;
         public bool isToggle { get; set; }
 
+        /// <summary>
+        /// Hidden mods stay discovered and keep their saved settings so old
+        /// configs load, but they never get a menu row or show up in lists.
+        /// Used for mods that were merged into another mod.
+        /// </summary>
+        public bool Hidden { get; protected set; }
+
         /// <summary>Keyboard key that controls this mod. Unbound by default.</summary>
         public InputKey Key { get; set; } = InputKey.None;
 
@@ -171,11 +178,15 @@ namespace NonsenseMenu.Mods.Core
         /// leaves a mod armed but idle. Disabling clears Active and runs the
         /// cleanup path exactly when an effect was running.
         /// </summary>
+        /// <summary>Goes up whenever any mod is switched on/off or its effect changes.</summary>
+        internal static int StateVersion;
+
         public void SetEnabled(bool value)
         {
             if (Enabled == value) return;
 
             Enabled = value;
+            StateVersion++;
             if (!Enabled && _active)
             {
                 SetActive(false);
@@ -224,6 +235,7 @@ namespace NonsenseMenu.Mods.Core
                 {
                     Invoke("execute", Execute);
                     RaiseSwitched(true);
+                    StateVersion++;
                 }
                 return;
             }
@@ -235,6 +247,7 @@ namespace NonsenseMenu.Mods.Core
             {
                 _active = true;
                 _effectRunning = true;
+                StateVersion++;
                 Invoke("activate", OnActivate);
                 Invoke("enable", OnEnable);
                 RaiseSwitched(true);
@@ -242,6 +255,7 @@ namespace NonsenseMenu.Mods.Core
             else
             {
                 _active = false;
+                StateVersion++;
                 RaiseSwitched(false);
                 if (!_effectRunning) return;
 
@@ -264,6 +278,7 @@ namespace NonsenseMenu.Mods.Core
             {
                 Invoke("execute", Execute);
                 RaiseSwitched(true);
+                StateVersion++;
             }
         }
 

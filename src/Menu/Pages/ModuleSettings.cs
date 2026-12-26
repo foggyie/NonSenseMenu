@@ -455,9 +455,8 @@ namespace NonsenseMenu.Menu
                     () => config.HudArrayList.Value,
                     value => config.HudArrayList.Value = value);
 
-            NonsenseSection rigHuds = page.Section("Player & Voice HUDs", "World-space cards and voice activity monitors");
-            AddHudModRow(rigHuds, menu, "Player HUD", "Detailed 3D telemetry card floating above each player");
-            AddHudModRow(rigHuds, menu, "Name Tags", "Clean overhead nameplate with platform subtitle");
+            NonsenseSection rigHuds = page.Section("Player & Voice HUDs", "World-space tags and voice activity monitors");
+            AddHudModRow(rigHuds, menu, "Name Tags", "Unified see-through HUD nametag: merged card, FPS/mods row and status dots");
             AddHudModRow(rigHuds, menu, "Talking Players", "Live speaker list tinted with each speaker's gorilla color");
 
             NonsenseSection customHuds = page.Section("Interactive & Graphical HUDs", "Custom instruments, gauges, radar and graphs");
@@ -492,7 +491,7 @@ namespace NonsenseMenu.Menu
         {
             if (section == null) return;
             Mod mod = ModRegistry.Find(modName);
-            if (mod == null) return;
+            if (mod == null || mod.Hidden) return;
 
             Mod captured = mod;
             System.Action openSettings = captured.HasSettings && menu != null

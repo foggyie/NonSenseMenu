@@ -19,6 +19,7 @@ namespace NonsenseMenu.Mods.Visual.World
         private readonly WorldLook _look = new WorldLook();
         private readonly WorldGrade _grade = new WorldGrade();
         private readonly WorldWeather _weather = new WorldWeather();
+        private readonly WorldSky _sky = new WorldSky();
         private readonly WorldLightning _lightning = new WorldLightning();
         private readonly WorldSteps _steps = new WorldSteps();
 
@@ -50,6 +51,7 @@ namespace NonsenseMenu.Mods.Visual.World
         {
             WorldFxSettings s = WorldFx.S;
             Guard("weather", () => _weather.Update(s, true));
+            Guard("night sky", () => _sky.Update(s, true));
             Guard("lightning", () => _lightning.Update(s, true));
             Guard("splashes", () => _steps.Update(s, true));
             _grade.FlashStops = s.PostEnabled ? _lightning.Flash * Mathf.Max(0f, s.FlashStrength) * 1.4f : 0f;
@@ -63,6 +65,7 @@ namespace NonsenseMenu.Mods.Visual.World
             WorldSteps.Listening = false;
             Guard("restore splashes", () => _steps.Destroy());
             Guard("restore weather", () => _weather.Restore());
+            Guard("restore night sky", () => _sky.Restore());
             _grade.FlashStops = 0f;
             Guard("restore shaders", () => _grade.Destroy());
             Guard("restore fog", () => _look.Restore());
@@ -131,11 +134,14 @@ namespace NonsenseMenu.Mods.Visual.World
         {
             "Vibrant Day", "Golden Hour", "Stormy Night", "Snowy Morning",
             "Foggy Forest", "Neon Dream", "Cinematic", "Moody", "Cherry Blossom", "Autumn", "Frosted Dusk",
-            "Rainy Night (RTX)"
+            "Rainy Night (RTX)", "Night Sky (Aurora)", "Real Snow", "Real Rain"
         };
 
         /// <summary>Index of the Rainy Night preset (the World page button uses it).</summary>
         internal const int RainyNight = 11;
+        internal const int NightSky = 12;
+        internal const int RealSnow = 13;
+        internal const int RealRain = 14;
 
         internal static readonly string[] Descriptions =
         {
@@ -150,7 +156,10 @@ namespace NonsenseMenu.Mods.Visual.World
             "Pink petals drifting on a soft spring day",
             "Falling leaves and a warm, hazy afternoon",
             "Orange dusk sky over deep blue-purple snow, crisp and saturated",
-            "Night rain: wet mirror streets, smoky glowing lights, splashing steps, RTX shaders"
+            "Night rain: wet mirror streets, smoky glowing lights, splashing steps, RTX shaders",
+            "Starry night sky with glowing aurora ribbons, a full moon and soft falling snow",
+            "Heavy settling snow, cold violet shade, warm glowing lights and crisp RTX shaders",
+            "Real downpour: streaks, splashes, wet mirror streets, smoky light glow and storm clouds"
         };
 
         internal static void Apply(int index)
@@ -278,6 +287,75 @@ namespace NonsenseMenu.Mods.Visual.World
                         look.WetInRain = true; look.Puddles = 0.7f; look.Ripples = true;
                         look.SunRays = 0f; look.Clouds = 0.7f;
                         NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance.SaveNow();
+                    }
+                    break;
+                case 12: // Night Sky (Aurora): starry night, aurora, moon and soft snow
+                    Time(s, 22.5f);
+                    s.NightSkyEnabled = true;
+                    s.StarDensity = 0.95f; s.StarBrightness = 1.25f;
+                    s.Aurora = 0.9f; s.Moon = 0.55f;
+                    s.Vibrance = 55f; s.Contrast = 18f; s.Exposure = 0.1f;
+                    s.Temperature = -15f; s.Tint = 10f;
+                    s.SplitToning = true; s.SplitBalance = -10f;
+                    s.SplitShadows = new Color(0.32f, 0.30f, 0.95f, 1f);
+                    s.SplitHighlights = new Color(1f, 0.64f, 0.82f, 1f);
+                    s.Haze = true; s.HazeAmount = 0.12f; s.HazeColor = new Color(0.68f, 0.58f, 1f, 1f);
+                    s.FogEnabled = true; s.FogStyle = 1; s.FogColor = new Color(0.24f, 0.24f, 0.48f, 1f);
+                    s.FogDensity = 0.25f; s.FogDistance = 120f;
+                    s.WeatherEnabled = true; s.WeatherType = 3; s.WeatherIntensity = 0.7f;
+                    s.WeatherSpeed = 0.8f; s.WeatherSize = 1.05f;
+                    s.WindStrength = 0.6f; s.WindAngle = 20f;
+                    s.SeasonOverride = true; s.Season = 0;
+                    s.Vignette = true; s.VignetteIntensity = 0.3f;
+                    if (NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance != null &&
+                        NonsenseMenu.Mods.Visual.Shaders.PostShaders.Shader != null)
+                    {
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.SetOn(true);
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance.ChoosePreset(8);
+                    }
+                    break;
+                case 13: // Real Snow: settling snowfall, glowing lamps and crisp RTX shaders
+                    Time(s, 17.5f);
+                    s.Vibrance = 38f; s.Contrast = 16f; s.Exposure = 0.18f;
+                    s.Temperature = -18f; s.Tint = 8f;
+                    s.SplitToning = true; s.SplitBalance = -12f;
+                    s.SplitShadows = new Color(0.34f, 0.30f, 0.95f, 1f);
+                    s.SplitHighlights = new Color(1f, 0.76f, 0.60f, 1f);
+                    s.FogEnabled = true; s.FogStyle = 1; s.FogColor = new Color(0.55f, 0.52f, 0.80f, 1f);
+                    s.FogDensity = 0.28f; s.FogDistance = 100f;
+                    s.WeatherEnabled = true; s.WeatherType = 3; s.WeatherIntensity = 1.65f;
+                    s.WeatherSpeed = 0.85f; s.WeatherSize = 1.15f;
+                    s.WindStrength = 1.3f; s.WindAngle = 25f;
+                    s.StepSplashes = false;
+                    s.SeasonOverride = true; s.Season = 0;
+                    s.Vignette = true; s.VignetteIntensity = 0.22f;
+                    if (NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance != null &&
+                        NonsenseMenu.Mods.Visual.Shaders.PostShaders.Shader != null)
+                    {
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.SetOn(true);
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance.ChoosePreset(9);
+                    }
+                    break;
+                case 14: // Real Rain: heavy downpour, splashes and mirror-wet night streets
+                    Time(s, 21.5f);
+                    s.Vibrance = 42f; s.Contrast = 20f; s.Exposure = -0.05f;
+                    s.Temperature = -16f;
+                    s.SplitToning = true; s.SplitBalance = -8f;
+                    s.SplitShadows = new Color(0.25f, 0.35f, 0.88f, 1f);
+                    s.SplitHighlights = new Color(1f, 0.72f, 0.46f, 1f);
+                    s.FogEnabled = true; s.FogStyle = 1; s.FogColor = new Color(0.16f, 0.18f, 0.28f, 1f);
+                    s.FogDensity = 0.35f; s.FogDistance = 85f;
+                    s.WeatherEnabled = true; s.WeatherType = 0; s.WeatherIntensity = 1.9f;
+                    s.WeatherSpeed = 1.15f; s.WeatherSize = 1.2f;
+                    s.WindStrength = 2.2f; s.WindAngle = 35f;
+                    s.HideGameRain = true;
+                    s.StepSplashes = true; s.SplashWhen = 0; s.SplashEveryone = true; s.SplashRipples = true;
+                    s.Vignette = true; s.VignetteIntensity = 0.3f;
+                    if (NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance != null &&
+                        NonsenseMenu.Mods.Visual.Shaders.PostShaders.Shader != null)
+                    {
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.SetOn(true);
+                        NonsenseMenu.Mods.Visual.Shaders.PostShadersMod.Instance.ChoosePreset(10);
                     }
                     break;
             }

@@ -93,6 +93,8 @@ namespace NonsenseMenu.Menu.Skins
                 case 10: HeldPicture(p, C(23, 16, 46), C(110, 88, 232), C(31, 23, 54), false); break;
                 case 11: HeldPicture(p, C(38, 26, 66), C(168, 120, 255), C(58, 42, 96), true); break;
                 case 12: OnyxPicture(p); break;
+                case 13: XerxPicture(p); break;
+                case 14: MinecraftPicture(p); break;
                 default: Word(p, 0f, 20f, 100f, 12f, MenuStyles.Name(style), Ink, TextAlignmentOptions.Center, 6f); break;
             }
         }
@@ -298,6 +300,74 @@ namespace NonsenseMenu.Menu.Skins
             }
             Hand(q, 45.8f, 46.8f, 0.7f);
             _moving.Add(t => { all.anchoredPosition = new Vector2(1.6f * p.U * Mathf.Sin(t * 1.3f), -0.6f * p.U * (1f + Mathf.Sin(t * 1.9f))); });
+        }
+
+        private void XerxPicture(Pic p)
+        {
+            Color cyan = C(10, 217, 224);
+            Fill(p, 8f, 4f, 84f, 49f, C(21, 21, 20), 9);
+            Edge(p, 8f, 4f, 84f, 49f, White(0.12f), 9, 1);
+            // Rail on the left.
+            for (int i = 0; i < 3; i++)
+            {
+                Image b = Fill(p, 10.5f, 8f + i * 5.2f, 3.4f, 3.4f, i == 0 ? cyan : White(0.12f), 4);
+                if (i == 0) Blink(b, cyan, White(0.4f), 0);
+            }
+            // Title and tabs.
+            Fill(p, 16f, 7f, 3.2f, 3.2f, White(0.9f), 2);
+            Fill(p, 21f, 7.6f, 10f, 2f, White(0.9f), 1);
+            for (int i = 0; i < 5; i++) Fill(p, 48f + i * 7.5f, 7.6f, 5.5f, 1.8f, i == 0 ? White(0.85f) : White(0.3f), 1);
+            // Clock card and status cards.
+            Word(p, 16f, 13f, 26f, 10f, "12:45", White(0.95f), TextAlignmentOptions.MidlineLeft, 9.5f);
+            Fill(p, 16f, 24.5f, 15f, 1.5f, White(0.4f), 1);
+            for (int i = 0; i < 2; i++)
+                for (int j = 0; j < 2; j++)
+                    Fill(p, 44f + j * 22f, 13f + i * 11f, 20f, 9f, C(32, 32, 31), 4);
+            // Quick tiles along the bottom.
+            for (int i = 0; i < 4; i++)
+            {
+                float x = 16f + i * 18.5f;
+                Fill(p, x, 34f, 16.5f, 14f, i == 2 ? C(26, 48, 49) : C(32, 32, 31), 4);
+                Dot(p, x + 2f, 36f, 3f, i == 2 ? cyan : White(0.6f));
+                Fill(p, x + 2f, 43f, 10f, 1.3f, White(0.45f), 1);
+            }
+        }
+
+        private void MinecraftPicture(Pic p)
+        {
+            Color purple = C(72, 42, 118), purpleDark = C(46, 26, 78), purpleLight = C(104, 66, 160);
+            Fill(p, 7f, 3f, 86f, 51f, C(20, 10, 34), 0);
+            Fill(p, 8f, 4f, 84f, 49f, purpleDark, 0);
+            Fill(p, 9f, 5f, 82f, 47f, purple, 0);
+            for (int i = 0; i < 9; i++) Fill(p, 10f + i * 9f, 6f, 4f, 1.6f, purpleLight, 0);
+            Word(p, 13f, 8f, 26f, 7f, "Toxic", C(95, 240, 190), TextAlignmentOptions.MidlineLeft, 6.5f);
+            // Tabs.
+            string[] tabs = { "Settings", "Players", "Alerts", "Mods" };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                TextMeshProUGUI tab = Word(p, 40f + i * 12.5f, 9f, 12f, 5f, tabs[i], White(0.75f), TextAlignmentOptions.MidlineLeft, 2.6f);
+                int n = i;
+                _moving.Add(t => tab.color = Cycle(t, 4) == n ? Color.white : White(0.5f));
+            }
+            // Rows with switches.
+            for (int i = 0; i < 4; i++)
+            {
+                float y = 18f + i * 8.4f;
+                Fill(p, 13f, y, 74f, 7f, C(58, 33, 96), 0);
+                Fill(p, 15f, y + 1.8f, 20f, 1.6f, White(0.85f), 0);
+                Fill(p, 15f, y + 4.2f, 28f, 1.2f, White(0.35f), 0);
+                Fill(p, 74f, y + 1.6f, 10f, 3.8f, C(30, 18, 52), 0);
+                RectTransform kn = Fill(p, 74.6f, y + 2.2f, 3f, 2.6f, C(170, 170, 180), 0).rectTransform;
+                float k = 0f;
+                _moving.Add(t =>
+                {
+                    bool on = OnNow(t, i);
+                    k = Mathf.Lerp(k, on ? 1f : 0f, 0.18f);
+                    MoveTo(p, kn, 74.6f + 5.4f * k, y + 2.2f);
+                    kn.GetComponent<Image>().color = on ? C(95, 240, 190) : C(150, 150, 160);
+                });
+            }
+            Fill(p, 10f, 52.2f, 80f, 1f, purpleLight, 0);
         }
 
         private void OnyxPicture(Pic p)

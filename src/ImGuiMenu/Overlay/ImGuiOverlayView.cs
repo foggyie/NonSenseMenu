@@ -135,7 +135,9 @@ namespace NonsenseMenu.ImGuiMenu
             Color accent = ImGuiStyleBuilder.Accent(_config);
             NVec4 wb = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg];
             NVec4 tx = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-            uint bg = ImGuiStyleBuilder.U32(new Color(wb.X, wb.Y, wb.Z, 0.9f));
+            uint bg = ImGuiStyleBuilder.U32(new Color(wb.X, wb.Y, wb.Z, 0.96f));
+            uint edge = ImGuiStyleBuilder.U32(new Color(tx.X, tx.Y, tx.Z, 0.12f));
+            uint shadow = ImGuiStyleBuilder.U32(new Color(0f, 0f, 0f, 0.28f));
             uint text = ImGuiStyleBuilder.U32(new Color(tx.X, tx.Y, tx.Z, 1f));
             uint dim = ImGuiStyleBuilder.U32(new Color(tx.X, tx.Y, tx.Z, 0.65f));
             float padX = 8f * scale, padY = 4f * scale;
@@ -151,7 +153,9 @@ namespace NonsenseMenu.ImGuiMenu
                 float x = listRight ? left : right - w;
                 var a = new NVec2(x, top);
                 var b = new NVec2(x + w, top + h);
-                draw.AddRectFilled(a, b, bg, 3f);
+                draw.AddRectFilled(new NVec2(a.X + 1f, a.Y + 2f), new NVec2(b.X + 1f, b.Y + 2f), shadow, 5f);
+                draw.AddRectFilled(a, b, bg, 5f);
+                draw.AddRect(a, b, edge, 5f, ImDrawFlags.None, 1f);
                 draw.AddRectFilled(a, new NVec2(b.X, a.Y + 2f), ImGuiStyleBuilder.U32(rainbow ? ArrayListData.Rainbow(0) : accent), 3f, ImDrawFlags.RoundCornersTop);
                 draw.AddText(bold, fontSize, new NVec2(x + padX, top + padY + 2f), ImGuiStyleBuilder.U32(accent), title);
                 draw.AddText(font, fontSize, new NVec2(x + padX + titleW, top + padY + 2f), dim, rest);
@@ -172,7 +176,11 @@ namespace NonsenseMenu.ImGuiMenu
                 float catW = category.Length > 0 ? ImGui.CalcTextSize(category).X * smallRatio : 0f;
                 float w = nameW + catW + padX * 2f + 3f;
                 float x = listRight ? right - w : left;
-                draw.AddRectFilled(new NVec2(x, y), new NVec2(x + w, y + rowH), bg);
+                NVec2 rowMin = new NVec2(x, y);
+                NVec2 rowMax = new NVec2(x + w, y + rowH);
+                draw.AddRectFilled(new NVec2(x + 1f, y + 1f), new NVec2(x + w + 1f, y + rowH + 2f), shadow, 4f);
+                draw.AddRectFilled(rowMin, rowMax, bg, 4f);
+                draw.AddRect(rowMin, rowMax, edge, 4f, ImDrawFlags.None, 1f);
                 uint bar = ImGuiStyleBuilder.U32(rainbow ? ArrayListData.Rainbow(i + 1) : accent);
                 if (listRight) draw.AddRectFilled(new NVec2(x + w - 3f, y), new NVec2(x + w, y + rowH), bar);
                 else draw.AddRectFilled(new NVec2(x, y), new NVec2(x + 3f, y + rowH), bar);

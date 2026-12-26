@@ -54,7 +54,7 @@ namespace NonsenseMenu.Menu
             }
 
             int total = count + builtIn.Count;
-            page.Section("Summary", total == 0 ? "Nothing is on" : total + (total == 1 ? " thing is on" : " things are on"))
+            page.Section("Summary", total == 0 ? "Nothing is on" : total + (total == 1 ? " thing is on" : " things are on")).InTab("Summary")
                 .Label("Mods on", "Mods switched on and running", count.ToString())
                 .Label("Categories", "How many categories have something on", order.Count.ToString())
                 .Button("Disable all", "Switch every mod off", "Disable", () =>
@@ -72,7 +72,7 @@ namespace NonsenseMenu.Menu
 
             if (total == 0)
             {
-                page.Section("Nothing on", "Switch a mod on in any tab and it shows up here")
+                page.Section("Nothing on", "Switch a mod on in any tab and it shows up here").InTab("Summary")
                     .Label("Empty", "Your enabled mods, grouped by category, appear here", "0");
                 return page;
             }
@@ -81,13 +81,13 @@ namespace NonsenseMenu.Menu
             for (int c = 0; c < order.Count; c++)
             {
                 List<Mod> list = byCategory[order[c]];
-                NonsenseSection section = page.Section(ModRegistry.DisplayName(order[c]), list.Count + " on");
+                NonsenseSection section = page.Section(ModRegistry.DisplayName(order[c]), list.Count + " on").InTab("Mods");
                 for (int i = 0; i < list.Count; i++) ModRegistry.AppendModRow(section, menu, list[i]);
             }
 
             if (builtIn.Count > 0)
             {
-                NonsenseSection section = page.Section("Built-in", builtIn.Count + " on (change them on their own tabs)");
+                NonsenseSection section = page.Section("Built-in", builtIn.Count + " on (change them on their own tabs)").InTab("Built-in");
                 for (int i = 0; i < builtIn.Count; i++) section.Label(builtIn[i].Name, builtIn[i].Category, "on");
             }
             return page;

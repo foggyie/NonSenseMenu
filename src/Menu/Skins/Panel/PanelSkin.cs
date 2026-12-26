@@ -600,13 +600,13 @@ namespace NonsenseMenu.Menu.Skins
             if (hand == null) return;
             if (!_grabbing && !_resizing && PokeFrame(hand, left)) return;
 
-            Vector3 raw = hand.position + hand.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(hand, left, PlayerScale, out Vector3 raw, out Vector3 pointerDirection);
             ControllerInputPoller poller = ControllerInputPoller.instance;
             float trigger = poller != null ? (left ? poller.leftControllerIndexFloat : poller.rightControllerIndexFloat) : 0f;
             bool bound = VrInput.Held(left ? VrButton.LeftTrigger : VrButton.RightTrigger);
             // Steady Aim: shake filter + the aim holds still while the trigger is pulled.
             if (!_hasSmooth) _aim.Reset();
-            _aim.Update(raw, hand.forward, bound ? 1f : trigger, 18f, _grabbing || _resizing);
+            _aim.Update(raw, pointerDirection, bound ? 1f : trigger, 18f, _grabbing || _resizing);
             _origin = _aim.Origin;
             _direction = _aim.Direction;
             _hasSmooth = true;
@@ -803,6 +803,10 @@ namespace NonsenseMenu.Menu.Skins
 
         private void UpdateCursor(bool show, Vector2 local, bool hot, bool pressed)
         {
+            if (show && Panel != null)
+                FixedPointer.Show(this, Panel.TransformPoint(new Vector3(local.x, local.y, 0f)), true, hot, pressed, LaserColor);
+            else
+                FixedPointer.Hide(this);
             if (_cursorRect == null) return;
             if (!show)
             {

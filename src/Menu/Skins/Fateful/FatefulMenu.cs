@@ -232,6 +232,7 @@ namespace NonsenseMenu.Menu.Skins
                 if (_panel != null) _panel.gameObject.SetActive(false);
                 if (_laser != null) _laser.enabled = false;
                 if (_cursorDot != null) _cursorDot.gameObject.SetActive(false);
+                FixedPointer.Hide(this);
                 _grabbing = false;
                 _dragging = false;
                 _minimized = false;
@@ -558,16 +559,16 @@ namespace NonsenseMenu.Menu.Skins
             Transform hand = left ? GorillaTagger.Instance.leftHandTransform : GorillaTagger.Instance.rightHandTransform;
             if (hand == null) return;
 
-            Vector3 rawOrigin = hand.position + hand.forward * (0.04f * PlayerScale);
+            VrPointerRay.Get(hand, left, PlayerScale, out Vector3 rawOrigin, out Vector3 rawDirection);
             float smoothing = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
             if (!_hasSmooth)
             {
                 _origin = rawOrigin;
-                _direction = hand.forward;
+                _direction = rawDirection;
                 _hasSmooth = true;
             }
             _origin = Vector3.Lerp(_origin, rawOrigin, smoothing);
-            _direction = Vector3.Slerp(_direction, hand.forward, smoothing).normalized;
+            _direction = Vector3.Slerp(_direction, rawDirection, smoothing).normalized;
 
             ControllerInputPoller poller = ControllerInputPoller.instance;
             float trigger = poller != null
@@ -638,11 +639,14 @@ namespace NonsenseMenu.Menu.Skins
             {
                 if (_laser != null) _laser.enabled = false;
                 if (_cursorDot != null) _cursorDot.gameObject.SetActive(false);
+                FixedPointer.Hide(this);
                 return;
             }
 
+            Vector3 pointerTarget = onPanel && !_grabbing ? hitWorld : _origin + _direction * (0.6f * PlayerScale);
+            FixedPointer.Show(this, pointerTarget, onPanel && !_grabbing, _hover != null, click || _grabbing, FatefulPalette.Accent);
             ShowCursorDot(onPanel && !_grabbing, local, click);
-            DrawLaser(_origin, onPanel ? hitWorld : _origin + _direction * (0.6f * PlayerScale), onPanel, click || _grabbing);
+            DrawLaser(_origin, pointerTarget, onPanel, click || _grabbing);
         }
 
         private RectTransform _cursorDot;
